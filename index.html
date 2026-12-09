@@ -16,7 +16,8 @@
 <script>
 /* The manifest is served with the key in its start URL, so the installed app opens signed in. */
 (function(){var m=location.search.match(/[?&]k=([A-Za-z0-9_-]+)/),k=m?m[1]:"";if(!k){try{k=JSON.parse(localStorage.getItem("pc.k"))||""}catch(e){}}
-var l=document.createElement("link");l.rel="manifest";l.href="/api/manifest"+(k?"?k="+encodeURIComponent(k):"");document.head.appendChild(l);})();
+var l=document.createElement("link");l.rel="manifest";var lg=(location.search.match(/[?&]l=(en|es)/)||[])[1];if(!lg){try{lg=JSON.parse(localStorage.getItem("pc.lang"))}catch(e){}}
+l.href="/api/manifest?k="+encodeURIComponent(k||"")+(lg==="en"?"&l=en":"");if(lg==="en"){document.documentElement.lang="en";document.title="Places to Eat";var t=document.querySelector('meta[name=apple-mobile-web-app-title]');if(t)t.content="Places to Eat"}document.head.appendChild(l);})();
 </script>
 <link rel="stylesheet" href="/maplibre-gl.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -158,7 +159,11 @@ textarea.f{min-height:80px;resize:vertical}
 <script>
 {
 const API="https://n8n.flowtiva.co.uk/webhook/porcomer-api";
-const CITY_ES={London:"Londres"},CENTER={Lima:[-12.1,-77.03,12],London:[51.507,-0.12,12]};
+const EN={"Cargando tu lista…": "Loading the list…", "+ Agregar": "+ Add", "Toca el mapa donde está el restaurante": "Tap the map where the restaurant is", "Mi ubicación": "My location", "Instalar": "Install", "Ocultar": "Hide", "Por ir": "To visit", "Visitados": "Visited", "Todos": "All", "Buscar lugar, @cuenta, plato": "Search place, @account, dish", "Categoría": "Category", "Ciudad": "City", "Mapa de restaurantes": "Restaurant map", "Abre el enlace que te mandaron, o pega aquí la clave de acceso.": "Open the link you were sent, or paste the access key here.", "Clave de acceso": "Access key", "Entrar": "Enter", "Ubicación guardada": "Location saved", "Tu celular no comparte ubicación": "Your phone isn't sharing its location", "No pude ver tu ubicación. Revisa el permiso de ubicación.": "Couldn't get your location. Check the location permission.", "Tu lista está vacía": "The list is empty", "Todas": "All", "Con oferta": "With offer", "Todo": "All", "Nada con estos filtros.": "Nothing matches these filters.", "Aún no hay restaurantes. Mándale un reel a Lola por WhatsApp o toca + Agregar.": "No restaurants yet.", "sin pin": "no pin", "Cerrar": "Close", "Oferta: ": "Offer: ", "Oferta vencida: ": "Expired offer: ", "Cómo llegar": "Directions", "Ver el reel": "Watch the reel", "Poner en el mapa": "Put on the map", "Mover pin": "Move pin", "Recomendó": "Recommended by", "Pedir": "Order", "Cocina": "Cuisine", "Dirección": "Address", "Notas": "Notes", "Fui el": "Visited on", "Mi nota": "Rating", "Reseña": "Review", "Editar la visita": "Edit the visit", "¿Ya fueron?": "Been there?", "Fecha": "Date", "Qué tal estuvo": "How was it", "Lo mejor, lo peor, ¿vuelven?": "Best, worst, would you go back?", "Guardar cambios": "Save changes", "Ya fuimos": "We went", "Volver a \"por ir\"": "Back to \"to visit\"", "No me interesa": "Not interested", "Guardado como visitado": "Saved as visited", "De vuelta en por ir": "Back in to visit", "Marcado como no me interesa": "Marked as not interested", "Sin internet. Estás viendo la última copia guardada.": "No internet. You're seeing the last saved copy.", "La clave de acceso no es válida.": "The access key isn't valid.", "No se pudo hablar con Notion. Intenta de nuevo en un rato.": "Couldn't load the list. Try again in a while.", " Mientras tanto ves la última copia.": " Meanwhile you're seeing the last copy.", "Agregar restaurante": "Add restaurant", "Nombre *": "Name *", "País": "Country", "Distrito o barrio": "Area", "Elegir…": "Choose…", "Recomendó (@)": "Recommended by (@)", "Link del reel": "Reel link", "Oferta para recordar": "Offer to remember", "Oferta válida hasta": "Offer valid until", "Qué pedir": "What to order", "Guardar y ubicar en el mapa": "Save and place on the map", "@cuenta": "@account", "Agregado": "Added", " Revisa la lista antes de reintentar.": " Check the list before trying again.", "No se pudo cargar el mapa. Revisa tu internet.": "Couldn't load the map. Check your internet.", "Instala Por comer en tu celular para abrirla como una app.": "Install it on your phone to open it like an app.", "Para instalarla: toca Compartir (el cuadrado con la flecha) y luego \"Agregar a pantalla de inicio\".": "To install: tap Share (the square with the arrow), then \"Add to Home Screen\".", "Sin categoría": "No category"};
+const LANG=(location.search.match(/[?&]l=(en|es)/)||[])[1]||(()=>{try{return JSON.parse(localStorage.getItem("pc.lang"))||"es"}catch(e){return "es"}})();
+const T=x=>LANG==="en"&&EN[x]!=null?EN[x]:x;
+const APPNAME=LANG==="en"?"Places to Eat":"Por comer";
+const CITY_ES=LANG==="en"?{}:{London:"Londres"},CENTER={Lima:[-12.1,-77.03,12],London:[51.507,-0.12,12]};
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeUrl=u=>/^https:\/\//i.test(u||"")?u:"";
@@ -179,8 +184,8 @@ function norm(r){
     rating:n(r.rating),cat:r.cat||"",thumb:/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(r.thumb||"")?r.thumb:"",visited:r.visited||"",review:r.review||"",notes:r.notes||"",added:r.added||""};
 }
 const CATS=[["Ceviche and seafood","Ceviche y mariscos","#1f6fb2"],["Peruvian creole","Comida criolla","#c8102e"],["Nikkei","Nikkei","#d6457a"],["Chifa","Chifa","#e2711d"],["Grill and meats","Parrillas y carnes","#7a3e1d"],["Pasta and Italian","Pastas e italiana","#2a8a4a"],["Pizza","Pizza","#d99a00"],["Burgers and sandwiches","Hamburguesas y sánguches","#9c5a2b"],["Street food","Comida al paso","#5f6b73"],["Asian","Asiática","#7b4fb0"],["Brunch and breakfast","Brunch y desayunos","#c98a00"],["Coffee and bakery","Café y panadería","#6d4c3d"],["Desserts","Postres","#c2477f"],["Fine dining","Alta cocina","#3e3a8f"],["Bars and drinks","Bares y tragos","#176f7a"],["Other","Otros","#777"]];
-const CAT=Object.fromEntries(CATS.map(c=>[c[0],{es:c[1],col:c[2]}]));
-const catOf=r=>CAT[r.cat]||(r.cat?{es:r.cat,col:"#777"}:{es:"Sin categoría",col:"#999"});
+const CAT=Object.fromEntries(CATS.map(c=>[c[0],{es:LANG==="en"?c[0]:c[1],col:c[2]}]));
+const catOf=r=>CAT[r.cat]||(r.cat?{es:r.cat,col:"#777"}:{es:T("Sin categoría"),col:"#999"});
 const offerLive=r=>r.offer&&!(r.until&&r.until<today());
 const igUrl=r=>safeUrl(r.recUrl)||(r.rec?"https://www.instagram.com/"+encodeURIComponent(r.rec.replace(/^@/,"").trim())+"/":"");
 const gUrl=r=>safeUrl(r.gmaps)||("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent([r.name,r.address||r.area,r.city].filter(Boolean).join(", ")));
@@ -212,18 +217,18 @@ async function mapStyle(){
 const map=new maplibregl.Map({container:"map",style:{version:8,sources:{},layers:[{id:"bg",type:"background",paint:{"background-color":PAL.bg}}]},center:[-77.03,-12.1],zoom:11.5,attributionControl:{compact:true},dragRotate:false,pitchWithRotate:false,touchPitch:false});
 map.touchZoomRotate.disableRotation();
 map.on("styledata",()=>{const a=document.querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show");if(a)a.classList.remove("maplibregl-compact-show")});
-mapStyle().then(st=>map.setStyle(st)).catch(()=>toast("No se pudo cargar el mapa. Revisa tu internet."));
+mapStyle().then(st=>map.setStyle(st)).catch(()=>toast(T("No se pudo cargar el mapa. Revisa tu internet.")));
 const goTo=(lat,lng,z)=>map.jumpTo({center:[lng,lat],zoom:z});
 let markers=[];
 function clearPins(){markers.forEach(m=>m.remove());markers=[]}
 function addPin(r,html,anchor){const el=document.createElement("div");el.className="mk";el.innerHTML=html;el.title=r.name;
   el.addEventListener("click",ev=>{ev.stopPropagation();open(r.id)});markers.push(new maplibregl.Marker({element:el,anchor}).setLngLat([r.lng,r.lat]).addTo(map))}
-map.on("click",e=>{if(!placing)return;const r=rows.find(x=>x.id===placing);placing=null;$("banner").style.display="none";if(r)save(r,{lat:+e.lngLat.lat.toFixed(6),lng:+e.lngLat.lng.toFixed(6)},{lat:e.lngLat.lat,lng:e.lngLat.lng},"Ubicación guardada");});
+map.on("click",e=>{if(!placing)return;const r=rows.find(x=>x.id===placing);placing=null;$("banner").style.display="none";if(r)save(r,{lat:+e.lngLat.lat.toFixed(6),lng:+e.lngLat.lng.toFixed(6)},{lat:e.lngLat.lat,lng:e.lngLat.lng},T("Ubicación guardada"));});
 $("locate").addEventListener("click",()=>{
-  if(!navigator.geolocation){toast("Tu celular no comparte ubicación");return}
+  if(!navigator.geolocation){toast(T("Tu celular no comparte ubicación"));return}
   navigator.geolocation.getCurrentPosition(p=>{const c=[p.coords.longitude,p.coords.latitude];
     if(meMarker)meMarker.setLngLat(c);else{const el=document.createElement("div");el.className="me";meMarker=new maplibregl.Marker({element:el}).setLngLat(c).addTo(map)}
-    map.jumpTo({center:c,zoom:15});},()=>toast("No pude ver tu ubicación. Revisa el permiso de ubicación."),{enableHighAccuracy:true,timeout:10000});
+    map.jumpTo({center:c,zoom:15});},()=>toast(T("No pude ver tu ubicación. Revisa el permiso de ubicación.")),{enableHighAccuracy:true,timeout:10000});
 });
 
 function visible(){
@@ -236,16 +241,16 @@ function visible(){
 }
 function render(fit){
   const want=rows.filter(r=>r.status==="Want to go"),vis=rows.filter(r=>r.status==="Visited"),of=want.filter(offerLive);
-  $("stats").textContent=rows.length?`${want.length} por ir · ${of.length} con oferta · ${vis.length} visitados`:"Tu lista está vacía";
+  $("stats").textContent=rows.length?(LANG==="en"?`${want.length} to visit · ${of.length} with offers · ${vis.length} visited`:`${want.length} por ir · ${of.length} con oferta · ${vis.length} visitados`):T("Tu lista está vacía");
   const cities=[...new Set(rows.map(r=>r.city).filter(Boolean))].sort();
   if(F.city!=="all"&&!cities.includes(F.city))F.city="all";
-  $("cities").innerHTML=[["all","Todas"],...cities.map(c=>[c,CITY_ES[c]||c])].map(([v,t])=>`<button class="chip" type="button" data-c="${esc(v)}" aria-pressed="${F.city===v}">${esc(t)}</button>`).join("")+`<button class="chip of" type="button" id="ofBtn" aria-pressed="${F.offer}">Con oferta</button>`;
+  $("cities").innerHTML=[["all",T("Todas")],...cities.map(c=>[c,CITY_ES[c]||c])].map(([v,t])=>`<button class="chip" type="button" data-c="${esc(v)}" aria-pressed="${F.city===v}">${esc(t)}</button>`).join("")+`<button class="chip of" type="button" id="ofBtn" aria-pressed="${F.offer}">${T("Con oferta")}</button>`;
   document.querySelectorAll("#seg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===F.status));
   const base=rows.filter(r=>(F.city==="all"||r.city===F.city)&&(F.status==="all"?true:F.status==="want"?r.status==="Want to go":r.status==="Visited"));
   const cc={};base.forEach(r=>{const k=r.cat||"";cc[k]=(cc[k]||0)+1});
   if(F.cat!=="all"&&!cc[F.cat])F.cat="all";
   const order=[...CATS.map(c=>c[0]).filter(k=>cc[k]),...Object.keys(cc).filter(k=>k&&!CAT[k]),...(cc[""]?[""]:[])];
-  $("cats").innerHTML=order.length>1?[`<button class="cat" type="button" data-k="all" aria-pressed="${F.cat==="all"}">Todo</button>`,...order.map(k=>{const c=catOf({cat:k});return `<button class="cat" type="button" data-k="${esc(k)}" aria-pressed="${F.cat===k}"><i style="background:${esc(c.col)}"></i>${esc(c.es)} ${cc[k]}</button>`})].join(""):"";
+  $("cats").innerHTML=order.length>1?[`<button class="cat" type="button" data-k="all" aria-pressed="${F.cat==="all"}">${T("Todo")}</button>`,...order.map(k=>{const c=catOf({cat:k});return `<button class="cat" type="button" data-k="${esc(k)}" aria-pressed="${F.cat===k}"><i style="background:${esc(c.col)}"></i>${esc(c.es)} ${cc[k]}</button>`})].join(""):"";
   const list=visible();
   clearPins();
   const pts=[];
@@ -254,9 +259,9 @@ function render(fit){
     else addPin(r,`<div class="pin ${cls(r)} ${offerLive(r)?"o":""} ${sel===r.id?"sel":""}"><b>${r.status==="Visited"&&r.rating?esc(Math.round(r.rating)):""}</b></div>`,"bottom");});
   const noLoc=list.filter(r=>r.lat==null||r.lng==null).length;
   $("note").className="note"+(noLoc?" warn":"");
-  $("note").textContent=noLoc&&canEdit()?`${noLoc} sin ubicación en el mapa: ábrelos y toca "Poner en el mapa".`:"";
-  $("list").innerHTML=list.length?list.map(r=>`<li><button class="item" type="button" data-id="${esc(r.id)}"><span class="th">${r.thumb?`<img src="${r.thumb}" alt="">`:`<span class="ph" style="background:${esc(catOf(r).col)}">${esc((r.name||"?").trim().charAt(0).toUpperCase())}</span>`}<span class="dot ${cls(r)}"></span></span><span><h3>${esc(r.name)}</h3><div class="meta">${esc(catOf(r).es)} · ${esc([r.area,CITY_ES[r.city]||r.city].filter(Boolean).join(", "))}${r.rec?" · "+esc(r.rec):""}</div>${r.offer?`<span class="tag ${offerLive(r)?"":"exp"}">${esc(r.offer)}</span>`:""}</span><span class="stars">${r.rating?esc(stars(r.rating)):(r.lat==null?"sin pin":"")}</span></button></li>`).join("")
-    :`<li class="empty">${rows.length?"Nada con estos filtros.":"Aún no hay restaurantes. Mándale un reel a Lola por WhatsApp o toca + Agregar."}</li>`;
+  $("note").textContent=noLoc&&canEdit()?(LANG==="en"?`${noLoc} without a map location: open them and tap “Put on the map”.`:`${noLoc} sin ubicación en el mapa: ábrelos y toca “Poner en el mapa”.`):"";
+  $("list").innerHTML=list.length?list.map(r=>`<li><button class="item" type="button" data-id="${esc(r.id)}"><span class="th">${r.thumb?`<img src="${r.thumb}" alt="">`:`<span class="ph" style="background:${esc(catOf(r).col)}">${esc((r.name||"?").trim().charAt(0).toUpperCase())}</span>`}<span class="dot ${cls(r)}"></span></span><span><h3>${esc(r.name)}</h3><div class="meta">${esc(catOf(r).es)} · ${esc([r.area,CITY_ES[r.city]||r.city].filter(Boolean).join(", "))}${r.rec?" · "+esc(r.rec):""}</div>${r.offer?`<span class="tag ${offerLive(r)?"":"exp"}">${esc(r.offer)}</span>`:""}</span><span class="stars">${r.rating?esc(stars(r.rating)):(r.lat==null?T("sin pin"):"")}</span></button></li>`).join("")
+    :`<li class="empty">${rows.length?T("Nada con estos filtros."):T("Aún no hay restaurantes. Mándale un reel a Lola por WhatsApp o toca + Agregar.")}</li>`;
   store.set("pc.f",{city:F.city,status:F.status,offer:F.offer,cat:F.cat});
   if(fit){let c=CENTER[F.city];if(F.city==="all"&&pts.length){const n={};pts.forEach(p=>n[p[2]]=(n[p[2]]||0)+1);const top=Object.keys(n).sort((a,b)=>n[b]-n[a])[0];pts.splice(0,pts.length,...pts.filter(p=>p[2]===top));c=CENTER[top]}if(pts.length>1){const b=new maplibregl.LngLatBounds();pts.forEach(p=>b.extend([p[1],p[0]]));map.fitBounds(b,{padding:40,maxZoom:14,duration:0})}else if(pts.length===1)goTo(pts[0][0],pts[0][1],14);else if(c)goTo(c[0],c[1],c[2]);}
 }
@@ -266,17 +271,17 @@ function open(id){
   const r=rows.find(x=>x.id===id);if(!r)return;sel=id;render(false);
   const ig=igUrl(r),vid=safeUrl(r.video);
   const dd=(k,v)=>v?`<dt>${k}</dt><dd>${v}</dd>`:"";
-  $("sheet").innerHTML=`<div class="grab"></div><button class="x" type="button" data-act="close" aria-label="Cerrar">×</button>
+  $("sheet").innerHTML=`<div class="grab"></div><button class="x" type="button" data-act="close" aria-label=T("Cerrar")>×</button>
    ${r.thumb?`<img class="hero" src="${r.thumb}" alt="">`:""}<h2>${esc(r.name)}</h2><div class="meta">${esc([r.area,CITY_ES[r.city]||r.city,r.country].filter(Boolean).join(", "))}${r.price?" · "+esc(r.price):""}</div><span class="badge" style="background:${esc(catOf(r).col)}">${esc(catOf(r).es)}</span>
-   ${r.offer?`<div class="offer">${offerLive(r)?"Oferta: ":"Oferta vencida: "}${esc(r.offer)}${r.until?`<small>Válida hasta ${esc(r.until)}</small>`:""}</div>`:""}
-   <div class="row"><a class="btn p" href="${esc(gUrl(r))}" target="_blank" rel="noopener">Cómo llegar</a>${vid?`<a class="btn" href="${esc(vid)}" target="_blank" rel="noopener">Ver el reel</a>`:""}${canEdit()?`<button class="btn" type="button" data-act="place">${r.lat==null||r.lng==null?"Poner en el mapa":"Mover pin"}</button>`:""}</div>
-   <dl>${dd("Recomendó",r.rec?(ig?`<a href="${esc(ig)}" target="_blank" rel="noopener">${esc(r.rec)}</a>`:esc(r.rec)):"")}${dd("Pedir",esc(r.must))}${dd("Cocina",esc(r.cuisine.join(", ")))}${dd("Dirección",esc(r.address))}${dd("Notas",esc(r.notes))}${r.status==="Visited"?dd("Fui el",esc(r.visited))+dd("Mi nota",esc(stars(r.rating)))+dd("Reseña",esc(r.review)):""}</dl>
-   ${canEdit()?`<fieldset><legend>${r.status==="Visited"?"Editar la visita":"¿Ya fueron?"}</legend>
-    <div class="rate" id="rate">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" aria-label="${n} estrellas" class="${(r.rating||0)>=n?"on":""}">★</button>`).join("")}</div>
-    <div class="two"><div><label for="vd">Fecha</label><input class="f" id="vd" type="date" value="${esc(r.visited||today())}"></div><div></div></div>
-    <label for="rv">Qué tal estuvo</label><textarea class="f" id="rv" placeholder="Lo mejor, lo peor, ¿vuelven?">${esc(r.review)}</textarea>
-    <div class="row"><button class="btn g" type="button" data-act="visit">${r.status==="Visited"?"Guardar cambios":"Ya fuimos"}</button>
-    ${r.status!=="Want to go"?`<button class="btn" type="button" data-act="want">Volver a "por ir"</button>`:`<button class="btn" type="button" data-act="nope">No me interesa</button>`}</div>
+   ${r.offer?`<div class="offer">${offerLive(r)?T("Oferta: "):T("Oferta vencida: ")}${esc(r.offer)}${r.until?`<small>${LANG==="en"?"Valid until":"Válida hasta"} ${esc(r.until)}</small>`:""}</div>`:""}
+   <div class="row"><a class="btn p" href="${esc(gUrl(r))}" target="_blank" rel="noopener">${T("Cómo llegar")}</a>${vid?`<a class="btn" href="${esc(vid)}" target="_blank" rel="noopener">${T("Ver el reel")}</a>`:""}${canEdit()?`<button class="btn" type="button" data-act="place">${r.lat==null||r.lng==null?T("Poner en el mapa"):T("Mover pin")}</button>`:""}</div>
+   <dl>${dd(T("Recomendó"),r.rec?(ig?`<a href="${esc(ig)}" target="_blank" rel="noopener">${esc(r.rec)}</a>`:esc(r.rec)):"")}${dd(T("Pedir"),esc(r.must))}${dd(T("Cocina"),esc(r.cuisine.join(", ")))}${dd(T("Dirección"),esc(r.address))}${dd(T("Notas"),esc(r.notes))}${r.status==="Visited"?dd(T("Fui el"),esc(r.visited))+dd(T("Mi nota"),esc(stars(r.rating)))+dd(T("Reseña"),esc(r.review)):""}</dl>
+   ${canEdit()?`<fieldset><legend>${r.status==="Visited"?T("Editar la visita"):T("¿Ya fueron?")}</legend>
+    <div class="rate" id="rate">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" aria-label="${n} ${LANG==="en"?"stars":"estrellas"}" class="${(r.rating||0)>=n?"on":""}">★</button>`).join("")}</div>
+    <div class="two"><div><label for="vd">${T("Fecha")}</label><input class="f" id="vd" type="date" value="${esc(r.visited||today())}"></div><div></div></div>
+    <label for="rv">${T("Qué tal estuvo")}</label><textarea class="f" id="rv" placeholder=T("Lo mejor, lo peor, ¿vuelven?")>${esc(r.review)}</textarea>
+    <div class="row"><button class="btn g" type="button" data-act="visit">${r.status==="Visited"?T("Guardar cambios"):T("Ya fuimos")}</button>
+    ${r.status!=="Want to go"?`<button class="btn" type="button" data-act="want">${T('Volver a "por ir"')}</button>`:`<button class="btn" type="button" data-act="nope">${T("No me interesa")}</button>`}</div>
    </fieldset>`:""}`;
   $("sheet").dataset.id=id;$("sheet").dataset.rating=r.rating||0;$("sheet").classList.add("on");$("sheet").scrollTop=0;
   if(r.lat!=null&&r.lng!=null)map.easeTo({center:[r.lng,r.lat],duration:300});
@@ -288,9 +293,9 @@ $("sheet").addEventListener("click",e=>{
   const a=b.dataset.act;if(a==="close")return close();if(!r)return;
   if(a==="place"){placing=r.id;$("sheet").classList.remove("on");$("banner").style.display="block";if(r.lat==null&&CENTER[r.city])goTo(CENTER[r.city][0],CENTER[r.city][1],13);return}
   if(a==="visit"){const n=+$("sheet").dataset.rating||null,d=$("vd").value||today(),rv=$("rv").value.trim();
-    save(r,{status:"Visited",rating:n,visited:d,review:rv},{status:"Visited",rating:n,visited:d,review:rv},"Guardado como visitado",b)}
-  if(a==="want")save(r,{status:"Want to go"},{status:"Want to go"},"De vuelta en por ir",b);
-  if(a==="nope")save(r,{status:"Not interested"},{status:"Not interested"},"Marcado como no me interesa",b);
+    save(r,{status:"Visited",rating:n,visited:d,review:rv},{status:"Visited",rating:n,visited:d,review:rv},T("Guardado como visitado"),b)}
+  if(a==="want")save(r,{status:"Want to go"},{status:"Want to go"},T("De vuelta en por ir"),b);
+  if(a==="nope")save(r,{status:"Not interested"},{status:"Not interested"},T("Marcado como no me interesa"),b);
 });
 
 /* data */
@@ -304,10 +309,10 @@ async function call(action,extra){
   if(!res.ok||!j||!j.ok)throw{code:"server"};
   return j;
 }
-function errText(err){const c=err&&err.code;return c==="offline"?"Sin internet. Estás viendo la última copia guardada.":c==="denied"?"La clave de acceso no es válida.":"No se pudo hablar con Notion. Intenta de nuevo en un rato."}
+function errText(err){const c=err&&err.code;return c==="offline"?T("Sin internet. Estás viendo la última copia guardada."):c==="denied"?T("La clave de acceso no es válida."):T("No se pudo hablar con Notion. Intenta de nuevo en un rato.")}
 async function load(){
-  try{const j=await call("list");ROLE=j.role==="view"?"view":"edit";store.set("pc.role",ROLE);applyRole();rows=j.rows.map(norm);store.set("pc.rows",rows);alertMsg("");render(!load.done);load.done=true;if(sel&&$("sheet").classList.contains("on")&&!placing)open(sel)}
-  catch(err){if(err.code==="denied"){lock();return}alertMsg(errText(err)+(rows.length&&err.code!=="offline"?" Mientras tanto ves la última copia.":""))}
+  try{const j=await call("list");if(j.lang&&j.lang!==LANG&&!/[?&]l=/.test(location.search)){store.set("pc.lang",j.lang);location.reload();return}store.set("pc.lang",LANG);ROLE=j.role==="view"?"view":"edit";store.set("pc.role",ROLE);applyRole();rows=j.rows.map(norm);store.set("pc.rows",rows);alertMsg("");render(!load.done);load.done=true;if(sel&&$("sheet").classList.contains("on")&&!placing)open(sel)}
+  catch(err){if(err.code==="denied"){lock();return}alertMsg(errText(err)+(rows.length&&err.code!=="offline"?T(" Mientras tanto ves la última copia."):""))}
 }
 async function save(r,fields,local,msg,btn){
   const before={...r};Object.assign(r,local);render(false);if(btn)btn.disabled=true;
@@ -318,24 +323,24 @@ async function save(r,fields,local,msg,btn){
 /* add */
 $("addBtn").addEventListener("click",()=>{
   const c=F.city!=="all"?F.city:"";
-  $("sheet").innerHTML=`<div class="grab"></div><button class="x" type="button" data-act="close" aria-label="Cerrar">×</button><h2>Agregar restaurante</h2>
-  <form id="addF"><label for="aN">Nombre *</label><input class="f" id="aN" required>
-  <div class="two"><div><label for="aC">Ciudad</label><input class="f" id="aC" list="cl" value="${esc(c)}"><datalist id="cl"><option value="Lima"><option value="London"></datalist></div>
-  <div><label for="aP">País</label><select class="f" id="aP"><option>Peru</option><option ${c==="London"?"selected":""}>United Kingdom</option></select></div></div>
-  <div class="two"><div><label for="aA">Distrito o barrio</label><input class="f" id="aA"></div><div><label for="aK">Categoría</label><select class="f" id="aK"><option value="">Elegir…</option>${CATS.map(c=>`<option value="${esc(c[0])}">${esc(c[1])}</option>`).join("")}</select></div></div>
-  <div class="two"><div><label for="aR">Recomendó (@)</label><input class="f" id="aR" placeholder="@cuenta"></div><div><label for="aV">Link del reel</label><input class="f" id="aV" type="url" placeholder="https://"></div></div>
-  <label for="aO">Oferta para recordar</label><input class="f" id="aO">
-  <div class="two"><div><label for="aU">Oferta válida hasta</label><input class="f" id="aU" type="date"></div><div><label for="aM">Qué pedir</label><input class="f" id="aM"></div></div>
-  <label for="aT">Notas</label><textarea class="f" id="aT"></textarea>
-  <div class="row"><button class="btn p" type="submit">Guardar y ubicar en el mapa</button></div></form>`;
+  $("sheet").innerHTML=`<div class="grab"></div><button class="x" type="button" data-act="close" aria-label=T("Cerrar")>×</button><h2>${T("Agregar restaurante")}</h2>
+  <form id="addF"><label for="aN">${T("Nombre *")}</label><input class="f" id="aN" required>
+  <div class="two"><div><label for="aC">${T("Ciudad")}</label><input class="f" id="aC" list="cl" value="${esc(c)}"><datalist id="cl"><option value="Lima"><option value="London"></datalist></div>
+  <div><label for="aP">${T("País")}</label><select class="f" id="aP"><option>Peru</option><option ${c==="London"?"selected":""}>United Kingdom</option></select></div></div>
+  <div class="two"><div><label for="aA">${T("Distrito o barrio")}</label><input class="f" id="aA"></div><div><label for="aK">${T("Categoría")}</label><select class="f" id="aK"><option value="">${T("Elegir…")}</option>${CATS.map(c=>`<option value="${esc(c[0])}">${esc(CAT[c[0]].es)}</option>`).join("")}</select></div></div>
+  <div class="two"><div><label for="aR">${T("Recomendó (@)")}</label><input class="f" id="aR" placeholder=T("@cuenta")></div><div><label for="aV">${T("Link del reel")}</label><input class="f" id="aV" type="url" placeholder="https://"></div></div>
+  <label for="aO">${T("Oferta para recordar")}</label><input class="f" id="aO">
+  <div class="two"><div><label for="aU">${T("Oferta válida hasta")}</label><input class="f" id="aU" type="date"></div><div><label for="aM">${T("Qué pedir")}</label><input class="f" id="aM"></div></div>
+  <label for="aT">${T("Notas")}</label><textarea class="f" id="aT"></textarea>
+  <div class="row"><button class="btn p" type="submit">${T("Guardar y ubicar en el mapa")}</button></div></form>`;
   $("sheet").dataset.id="";$("sheet").classList.add("on");$("sheet").scrollTop=0;$("aN").focus();
   $("addF").addEventListener("submit",async ev=>{ev.preventDefault();
     const v=id=>$(id).value.trim(),f={name:v("aN"),country:$("aP").value};
     if(v("aC"))f.city=v("aC");if(v("aA"))f.area=v("aA");if(v("aR"))f.rec=v("aR").startsWith("@")?v("aR"):"@"+v("aR");
     if(safeUrl(v("aV")))f.video=v("aV");if(v("aO"))f.offer=v("aO");if(v("aU"))f.until=v("aU");if(v("aM"))f.must=v("aM");if(v("aT"))f.notes=v("aT");if($("aK").value)f.cat=$("aK").value;
     const btn=ev.submitter||$("addF").querySelector("button");btn.disabled=true;
-    try{const j=await call("create",{fields:f});const local=norm(Object.assign({},f,{id:j.id,url:j.url,status:"Want to go"}));rows.unshift(local);store.set("pc.rows",rows);toast("Agregado");startPlace(local)}
-    catch(err){toast(errText(err)+" Revisa la lista antes de reintentar.");btn.disabled=false;if(err.code==="denied")lock()}
+    try{const j=await call("create",{fields:f});const local=norm(Object.assign({},f,{id:j.id,url:j.url,status:"Want to go"}));rows.unshift(local);store.set("pc.rows",rows);toast(T("Agregado"));startPlace(local)}
+    catch(err){toast(errText(err)+T(" Revisa la lista antes de reintentar."));btn.disabled=false;if(err.code==="denied")lock()}
   });
 });
 function startPlace(r){F.status="want";if(r.city&&CENTER[r.city]){F.city=r.city;goTo(CENTER[r.city][0],CENTER[r.city][1],13)}render(false);placing=r.id;$("sheet").classList.remove("on");$("banner").style.display="block"}
@@ -358,17 +363,26 @@ $("gateF").addEventListener("submit",e=>{e.preventDefault();const k=$("gateK").v
 const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
 let deferred=null;
 function hint(t,btn){if(standalone||store.get("pc.nohint",false))return;$("installTxt").textContent=t;$("installBtn").hidden=!btn;$("install").style.display="flex"}
-window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;hint("Instala Por comer en tu celular para abrirla como una app.",true)});
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;hint(T("Instala Por comer en tu celular para abrirla como una app."),true)});
 $("installBtn").addEventListener("click",async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$("install").style.display="none"});
 $("installX").addEventListener("click",()=>{store.set("pc.nohint",true);$("install").style.display="none"});
-if(/iphone|ipad|ipod/i.test(navigator.userAgent))hint("Para instalarla: toca Compartir (el cuadrado con la flecha) y luego \"Agregar a pantalla de inicio\".",false);
+if(/iphone|ipad|ipod/i.test(navigator.userAgent))hint(T("Para instalarla: toca Compartir (el cuadrado con la flecha) y luego \"Agregar a pantalla de inicio\"."),false);
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 
 /* boot */
+document.documentElement.lang=LANG;document.title=APPNAME;
+document.querySelectorAll("h1").forEach(h=>h.textContent=APPNAME);
+if(LANG==="en"){
+  [["stats","Cargando tu lista…"],["addBtn","+ Agregar"],["banner","Toca el mapa donde está el restaurante"],["installBtn","Instalar"]].forEach(([id,t])=>$(id).textContent=T(t));
+  document.querySelectorAll("#seg button").forEach(b=>b.textContent=T(b.textContent));
+  document.querySelectorAll("[aria-label]").forEach(e=>e.setAttribute("aria-label",T(e.getAttribute("aria-label"))));
+  $("q").placeholder=T("Buscar lugar, @cuenta, plato");$("gateK").placeholder=T("Clave de acceso");
+  document.querySelector("#gate p").textContent=T("Abre el enlace que te mandaron, o pega aquí la clave de acceso.");document.querySelector("#gateF button").textContent=T("Entrar");
+}
 applyRole();
 const cached=store.get("pc.rows",null);
 if(!KEY){$("gate").style.display="grid";render(true)}
-else{if(Array.isArray(cached)&&cached.length){rows=cached.map(norm);render(true);$("stats").textContent+=" · actualizando…"}else render(true);load.at=Date.now();load()}
+else{if(Array.isArray(cached)&&cached.length){rows=cached.map(norm);render(true);$("stats").textContent+=LANG==="en"?" · updating…":" · actualizando…"}else render(true);load.at=Date.now();load()}
 }
 </script>
 </body>
