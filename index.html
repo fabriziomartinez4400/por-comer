@@ -211,6 +211,7 @@ async function mapStyle(){
 }
 const map=new maplibregl.Map({container:"map",style:{version:8,sources:{},layers:[{id:"bg",type:"background",paint:{"background-color":PAL.bg}}]},center:[-77.03,-12.1],zoom:11.5,attributionControl:{compact:true},dragRotate:false,pitchWithRotate:false,touchPitch:false});
 map.touchZoomRotate.disableRotation();
+map.on("styledata",()=>{const a=document.querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show");if(a)a.classList.remove("maplibregl-compact-show")});
 mapStyle().then(st=>map.setStyle(st)).catch(()=>toast("No se pudo cargar el mapa. Revisa tu internet."));
 const goTo=(lat,lng,z)=>map.jumpTo({center:[lng,lat],zoom:z});
 let markers=[];
