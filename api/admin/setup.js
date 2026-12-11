@@ -21,6 +21,14 @@ export default async function handler(req, res) {
   if (req.method !== "POST" && req.method !== "GET") return res.status(405).json({ ok: false, error: "method" });
   // GET ?s=<ADMIN_SECRET> lets the owner run it from a browser that is signed in to Vercel
   // (preview deployments are behind Vercel's login, so curl from elsewhere cannot reach them).
+  // ?diag=1 reports, for each expected variable, whether it is set, its length and the first
+  // 8 hex chars of its SHA-256, so a mistyped value can be found without revealing it.
+  if (req.query && req.query.diag === "1") {
+    const names = ["ADMIN_SECRET", "INGEST_SECRET", "LEGACY_EDIT_KEY", "LEGACY_VIEW_KEY", "LEGACY_LONDON_KEY", "DATABASE_URL", "BLOB_STORE_ID"];
+    const out = {};
+    for (const n of names) { const v = process.env[n]; out[n] = v ? { len: v.length, sha8: hashToken(v).slice(0, 8) } : null; }
+    return res.status(200).json({ ok: true, env: out, vercel_env: process.env.VERCEL_ENV || "" });
+  }
   const given = bearer(req) || String((req.query && req.query.s) || "");
   if (!secretOk(given, process.env.ADMIN_SECRET)) return res.status(401).json({ ok: false, error: "denied" });
   const editKey = cleanKey(process.env.LEGACY_EDIT_KEY);
