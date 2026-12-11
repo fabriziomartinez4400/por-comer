@@ -1,0 +1,51 @@
+// Server-to-server endpoint for the Por comer intake workflow (n8n), phase 2 (closed beta).
+// Finds the person behind a WhatsApp number or Instagram id, or creates them with their own list.
+// Auth: Authorization: Bearer <INGEST_SECRET>. Body JSON:
+// { channel: "whatsapp" | "instagram", external_id, display_name?, new_link?: true }
+// Returns { ok, user_id, list_id, is_new, link? }. "link" (the personal edit link) is returned only when the
+// person is new or new_link is true; asking for a new link revokes the old ones, so a lost link can be replaced.
+// BETA_ALLOWLIST (comma-separated external ids) limits who can create a list; empty means nobody new.
+import { q, bearer, secretOk, hashToken, newToken } from "./_lib/core.js";
+
+const SITE = process.env.SITE_URL || "https://por-comer.vercel.app";
+
+export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method !== "POST") return res.status(405).json({ ok: false, error: "method" });
+  if (!secretOk(bearer(req), process.env.INGEST_SECRET)) return res.status(401).json({ ok: false, error: "denied" });
+  const b = typeof req.body === "object" && req.body ? req.body : {};
+  const channel = String(b.channel || "");
+  let ext = String(b.external_id || "").trim();
+  if (channel === "whatsapp") ext = "+" + ext.replace(/\D/g, "");
+  if (!["whatsapp", "instagram"].includes(channel) || ext.length < 4 || ext.length > 64) return res.status(400).json({ ok: false, error: "bad request" });
+  const name = String(b.display_name || "").trim().slice(0, 80);
+  try {
+    let isNew = false, wantLink = b.new_link === true;
+    let row = await q(`SELECT i.user_id, l.id AS list_id FROM identities i
+      JOIN lists l ON l.owner_id = i.user_id WHERE i.channel = $1 AND i.external_id = $2
+      ORDER BY l.created_at LIMIT 1`, [channel, ext]);
+    if (!row.length) {
+      const allow = String(process.env.BETA_ALLOWLIST || "").split(",").map(s => s.trim()).filter(Boolean);
+      const norm = s => (channel === "whatsapp" ? "+" + s.replace(/\D/g, "") : s);
+      if (!allow.map(norm).includes(ext)) return res.status(200).json({ ok: false, error: "not_in_beta" });
+      const u = await q(`INSERT INTO users (display_name) VALUES ($1) RETURNING id`, [name || null]);
+      await q(`INSERT INTO identities (user_id, channel, external_id, verified_at) VALUES ($1, $2, $3, now())`, [u[0].id, channel, ext]);
+      const l = await q(`INSERT INTO lists (owner_id, name) VALUES ($1, 'Por comer') RETURNING id`, [u[0].id]);
+      await q(`INSERT INTO list_members (list_id, user_id, role) VALUES ($1, $2, 'owner')`, [l[0].id, u[0].id]);
+      row = [{ user_id: u[0].id, list_id: l[0].id }];
+      isNew = true; wantLink = true;
+    }
+    const { user_id, list_id } = row[0];
+    let link;
+    if (wantLink) {
+      await q(`UPDATE access_links SET revoked_at = now() WHERE list_id = $1 AND user_id = $2 AND role = 'edit' AND revoked_at IS NULL`, [list_id, user_id]);
+      const t = newToken();
+      await q(`INSERT INTO access_links (token_hash, list_id, user_id, role, label) VALUES ($1, $2, $3, 'edit', 'Personal link')`, [hashToken(t), list_id, user_id]);
+      link = SITE + "/?k=" + t;
+    }
+    return res.status(200).json({ ok: true, user_id, list_id, is_new: isNew, ...(link ? { link } : {}) });
+  } catch (e) {
+    console.error("identify", e && e.message);
+    return res.status(500).json({ ok: false, error: "server" });
+  }
+}
