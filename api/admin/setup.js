@@ -2,7 +2,7 @@
 // 1) creates the tables, 2) creates the owner's user and list, 3) registers the three existing
 // link keys so every link already shared keeps working, 4) copies rows from the old n8n/Notion API
 // into the list (rows already copied are skipped), uploading thumbnails to Vercel Blob.
-// Auth: Authorization: Bearer <ADMIN_SECRET>. Run with: curl -X POST -H "Authorization: Bearer ..." <site>/api/admin/setup
+// Auth: Authorization: Bearer <ADMIN_SECRET>, or open <site>/api/admin/setup?s=<ADMIN_SECRET> in a browser.
 import { SCHEMA } from "../_lib/schema.js";
 import { q, bearer, secretOk, hashToken, cleanKey, splitFields, insertPlace, insertItem, storeThumb } from "../_lib/core.js";
 
@@ -18,8 +18,11 @@ async function legacyRows(key) {
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-  if (req.method !== "POST") return res.status(405).json({ ok: false, error: "method" });
-  if (!secretOk(bearer(req), process.env.ADMIN_SECRET)) return res.status(401).json({ ok: false, error: "denied" });
+  if (req.method !== "POST" && req.method !== "GET") return res.status(405).json({ ok: false, error: "method" });
+  // GET ?s=<ADMIN_SECRET> lets the owner run it from a browser that is signed in to Vercel
+  // (preview deployments are behind Vercel's login, so curl from elsewhere cannot reach them).
+  const given = bearer(req) || String((req.query && req.query.s) || "");
+  if (!secretOk(given, process.env.ADMIN_SECRET)) return res.status(401).json({ ok: false, error: "denied" });
   const editKey = cleanKey(process.env.LEGACY_EDIT_KEY);
   if (!editKey) return res.status(500).json({ ok: false, error: "LEGACY_EDIT_KEY is not set" });
   try {
