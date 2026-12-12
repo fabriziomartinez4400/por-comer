@@ -139,15 +139,45 @@ textarea.f{min-height:80px;resize:vertical}
 .gate h1{margin-bottom:8px}.gate p{margin:0 0 16px;opacity:.92}
 .gate .f{background:#fff;color:#1a1a1a;border:0}
 .gate .btn{margin-top:10px;background:#fff;color:var(--red);border:0}
+/* menu (profile and lists) */
+.menu{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,.75);padding:0;background:none;display:grid;place-items:center}
+.menu[hidden]{display:none}
+.menu .av{width:36px;height:36px;font-size:16px}
+.ttl{flex:1}
+.ttl h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.av{width:36px;height:36px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font:800 16px Archivo,sans-serif;flex:none}
+.av.sq{border-radius:8px;width:48px;height:48px;font-size:20px}
+.av.lg{width:52px;height:52px;font-size:22px}
+.av.xl{width:84px;height:84px;font-size:36px}
+.av.plus{background:var(--card);color:var(--ink);border:1.5px dashed var(--mut)}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1500;opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;inset:0 auto 0 0;width:min(86vw,340px);background:var(--bg);z-index:1600;transform:translateX(-105%);transition:transform .25s ease;overflow:auto;padding:calc(14px + env(safe-area-inset-top)) 10px calc(24px + env(safe-area-inset-bottom));box-shadow:8px 0 30px rgba(0,0,0,.3);visibility:hidden}
+.drawer.on{transform:none;visibility:visible}
+.drawer h3{font:600 13px Figtree,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:18px 6px 6px}
+.drawer ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.drawer li{display:flex;align-items:center}
+.dl,.dprof,.dnew{flex:1;display:flex;align-items:center;gap:12px;border:0;background:none;padding:6px;border-radius:10px;text-align:left;min-height:60px}
+.dl>span:last-child,.dprof>span:last-child{flex:1;overflow:hidden}
+.dl b,.dprof b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dl small,.dprof small{display:block;color:var(--mut);font-size:13px;line-height:1.3}
+.dl[aria-current=true]{background:var(--card)}.dl[aria-current=true] b{color:var(--redk)}
+.dm{flex:none;width:44px;height:44px;border:0;background:none;font-size:20px;color:var(--mut);border-radius:50%}
+.dnew{font-weight:600;width:100%}
+.dprof{width:100%;border-bottom:1px solid var(--line);border-radius:0;padding-bottom:14px}
+.prof{display:flex;gap:16px;align-items:center;margin:4px 0 8px}
+.btn.danger{color:var(--redk);border-color:currentColor}
+.mem{display:flex;align-items:center;gap:10px}
 @media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 400px;height:calc(100vh - 118px)}#map{height:100%}.panel{overflow:auto}
 .sheet{inset:0 0 0 auto;width:420px;max-height:none;border-radius:0;transform:translateX(105%)}.sheet.on{transform:none}.grab{display:none}.hero{border-radius:0}}
-@media(prefers-reduced-motion:reduce){.sheet{transition:none}}
+@media(prefers-reduced-motion:reduce){.sheet,.drawer,.scrim{transition:none}}
 </style>
 </head>
 <body>
 <header>
   <div class="top">
-    <div><h1>Por comer</h1><div class="stats" id="stats">Cargando tu lista…</div></div>
+    <button class="menu" id="menuBtn" type="button" aria-label="Menú" aria-controls="drawer" hidden></button>
+    <div class="ttl"><h1 id="title">Por comer</h1><div class="stats" id="stats">Cargando tu lista…</div></div>
     <button class="add" id="addBtn" type="button">+ Agregar</button>
   </div>
   <div class="tabs" id="tabs" hidden></div>
@@ -173,6 +203,9 @@ textarea.f{min-height:80px;resize:vertical}
   </section>
 </main>
 <aside class="sheet" id="sheet" aria-live="polite"></aside>
+<div class="scrim" id="scrim"></div>
+<nav class="drawer" id="drawer" aria-label="Menú" aria-hidden="true"></nav>
+<div class="gate" id="join"></div>
 <div class="toast" id="toast" role="status"></div>
 <div class="gate" id="gate"><div><h1>Por comer</h1><p>Abre el enlace que te mandaron, o pega aquí la clave de acceso.</p>
 <form id="gateF"><input class="f" id="gateK" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Clave de acceso"><button class="btn" type="submit">Entrar</button></form></div></div>
@@ -277,8 +310,10 @@ function visible(){
    &&(!q||[r.name,r.rec,r.area,r.must,r.notes,r.cuisine.join(" ")].join(" ").toLowerCase().includes(q)));
 }
 function renderTabs(){
+  renderMenu();
+  $("title").textContent=LISTS?(onShared()&&sh()?L("Lista de "+sh().owner,sh().owner+"'s list"):listName()):APPNAME;
   const s=sh();$("tabs").hidden=!s;if(!s)return;
-  $("tabs").innerHTML=`<button class="tab" type="button" data-t="mine" aria-pressed="${!onShared()}">${T("Mi lista")} (${rows.length})</button><button class="tab" type="button" data-t="shared" aria-pressed="${onShared()}">${esc(LANG==="en"?s.owner+"'s list":"Lista de "+s.owner)} (${s.rows.length})</button>`;
+  $("tabs").innerHTML=`<button class="tab" type="button" data-t="mine" aria-pressed="${!onShared()}">${esc(LISTS?listName():T("Mi lista"))} (${rows.length})</button><button class="tab" type="button" data-t="shared" aria-pressed="${onShared()}">${esc(LANG==="en"?s.owner+"'s list":"Lista de "+s.owner)} (${s.rows.length})</button>`;
 }
 function render(fit){
   renderTabs();
@@ -319,6 +354,7 @@ function render(fit){
 }
 
 function emptyText(){
+  if(LISTS&&LISTS.length&&LIST&&LIST!==LISTS[0].id)return esc(L("Esta lista está vacía. Toca + Agregar para buscar un lugar, o abre un lugar de otra lista y toca “Mover o copiar a otra lista”.","This list is empty. Tap + Add to find a place, or open a place in another list and tap “Move or copy to another list”."));
   const s=sh();
   if(s&&!onShared())return esc(LANG==="en"?`Your list is empty. Look at ${s.owner}'s list and save the places you like, search for a restaurant with + Add, or send a food reel to Por comer on WhatsApp.`:`Tu lista está vacía. Mira la lista de ${s.owner} y guarda los que te gusten, busca un restaurante con + Agregar, o manda un reel de comida a Por comer por WhatsApp.`)+`<div class="row" style="justify-content:center"><button class="btn p" type="button" data-t="shared">${esc(LANG==="en"?"See "+s.owner+"'s list":"Ver la lista de "+s.owner)}</button></div>`;
   return T("Aún no hay restaurantes. Mándale un reel a Por comer por WhatsApp o toca + Agregar.");
@@ -335,7 +371,7 @@ function open(id){
    ${r.thumb?`<img class="hero" src="${r.thumb}" alt="">`:""}<h2>${esc(r.name)}</h2><div class="meta">${esc([r.area,CITY_ES[r.city]||r.city,r.country].filter(Boolean).join(", "))}${r.price?" · "+esc(r.price):""}</div><span class="badge" style="background:${esc(catOf(r).col)}">${esc(catOf(r).es)}</span>
    ${canEdit()&&r.status==="Want to go"?`<div class="tier" role="group" aria-label="${LANG==="en"?"Priority":"Prioridad"}">${PRIOS.filter(p=>p[0]).map(p=>`<button type="button" data-prio="${p[0]}" aria-pressed="${r.prio===p[0]}">${p[1]} ${esc(PRIO[p[0]].t)}</button>`).join("")}</div>`:r.prio&&r.status==="Want to go"?`<div class="meta">${PRIO[r.prio].ico} ${esc(PRIO[r.prio].t)}</div>`:""}
    ${r.offer?`<div class="offer">${offerLive(r)?T("Oferta: "):T("Oferta vencida: ")}${esc(r.offer)}${r.until?`<small>${LANG==="en"?"Valid until":"Válida hasta"} ${esc(r.until)}</small>`:""}</div>`:""}
-   <div class="row"><a class="btn p" href="${esc(gUrl(r))}" target="_blank" rel="noopener">${T("Cómo llegar")}</a>${vid?`<a class="btn" href="${esc(vid)}" target="_blank" rel="noopener">${T("Ver el reel")}</a>`:""}${canEdit()?`<button class="btn" type="button" data-act="place">${r.lat==null||r.lng==null?T("Poner en el mapa"):T("Mover pin")}</button>`:""}</div>
+   <div class="row"><a class="btn p" href="${esc(gUrl(r))}" target="_blank" rel="noopener">${T("Cómo llegar")}</a>${vid?`<a class="btn" href="${esc(vid)}" target="_blank" rel="noopener">${T("Ver el reel")}</a>`:""}${canEdit()?`<button class="btn" type="button" data-act="place">${r.lat==null||r.lng==null?T("Poner en el mapa"):T("Mover pin")}</button>`:""}${otherLists().length?`<button class="btn" type="button" data-act="mvpick">${canEdit()?L("Mover o copiar a otra lista","Move or copy to another list"):L("Guardar en otra lista","Save to another list")}</button>`:""}</div><div id="mvBox"></div>
    <dl>${dd(T("Recomendó"),r.rec?(ig?`<a href="${esc(ig)}" target="_blank" rel="noopener">${esc(r.rec)}</a>`:esc(r.rec)):"")}${dd(T("Pedir"),esc(r.must))}${dd(T("Cocina"),esc(r.cuisine.join(", ")))}${dd(T("Dirección"),esc(r.address))}${dd(T("Notas"),esc(r.notes))}${r.status==="Visited"?dd(T("Fui el"),esc(r.visited))+dd(T("Mi nota"),esc(stars(r.rating)))+dd(T("Reseña"),esc(r.review)):""}</dl>
    ${canEdit()?`<fieldset><legend>${r.status==="Visited"?T("Editar la visita"):T("¿Ya fueron?")}</legend>
     <div class="rate" id="rate">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" aria-label="${n} ${LANG==="en"?"stars":"estrellas"}" class="${(r.rating||0)>=n?"on":""}">★</button>`).join("")}</div>
@@ -355,7 +391,7 @@ function openShared(id){
   $("sheet").innerHTML=`<div class="grab"></div><button class="x" type="button" data-act="close" aria-label="${T("Cerrar")}">×</button>
    ${r.thumb?`<img class="hero" src="${r.thumb}" alt="">`:""}<h2>${esc(r.name)}</h2><div class="meta">${esc([r.area,CITY_ES[r.city]||r.city,r.country].filter(Boolean).join(", "))}${r.price?" · "+esc(r.price):""}</div><span class="badge" style="background:${esc(catOf(r).col)}">${esc(catOf(r).es)}</span>
    ${r.offer&&offerLive(r)?`<div class="offer">${T("Oferta: ")}${esc(r.offer)}${r.until?`<small>${LANG==="en"?"Valid until":"Válida hasta"} ${esc(r.until)}</small>`:""}</div>`:""}
-   <div class="row">${save}<a class="btn p" href="${esc(gUrl(r))}" target="_blank" rel="noopener">${T("Cómo llegar")}</a>${vid?`<a class="btn" href="${esc(vid)}" target="_blank" rel="noopener">${T("Ver el reel")}</a>`:""}</div>
+   <div class="row">${save}<a class="btn p" href="${esc(gUrl(r))}" target="_blank" rel="noopener">${T("Cómo llegar")}</a>${vid?`<a class="btn" href="${esc(vid)}" target="_blank" rel="noopener">${T("Ver el reel")}</a>`:""}${otherLists().length>1?`<button class="btn" type="button" data-act="cppick">${L("Guardar en otra lista","Save to another list")}</button>`:""}</div><div id="mvBox"></div>
    <dl>${dd(LANG==="en"?who+" went":"Fue "+who,r.status==="Visited"?esc(T("Sí")+(r.visited?" · "+r.visited:"")):"")}${dd(LANG==="en"?who+"'s rating":"Nota de "+who,esc(stars(r.rating)))}${dd(LANG==="en"?who+"'s review":"Reseña de "+who,esc(r.review))}${dd(T("Recomendó"),r.rec?(ig?`<a href="${esc(ig)}" target="_blank" rel="noopener">${esc(r.rec)}</a>`:esc(r.rec)):"")}${dd(T("Pedir"),esc(r.must))}${dd(T("Cocina"),esc(r.cuisine.join(", ")))}${dd(T("Dirección"),esc(r.address))}</dl>`;
   $("sheet").dataset.id=id;$("sheet").classList.add("on");$("sheet").scrollTop=0;
   if(r.lat!=null&&r.lng!=null)map.easeTo({center:[r.lng,r.lat],duration:300});
@@ -389,21 +425,22 @@ $("sheet").addEventListener("click",e=>{
 function toast(t){const e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",3200)}
 function alertMsg(t){const a=$("alert");a.textContent=t||"";a.style.display=t?"block":"none"}
 async function call(action,extra){
-  const body=new URLSearchParams({payload:JSON.stringify(Object.assign({k:KEY,action},extra||{}))});
+  const body=new URLSearchParams({payload:JSON.stringify(Object.assign({k:KEY,action},LIST?{list:LIST}:{},extra||{}))});
   let res;try{res=await fetch(API,{method:"POST",body})}catch(e){throw{code:"offline"}}
   let j=null;try{j=await res.json()}catch(e){}
   if(res.status===401||(j&&j.error==="denied"))throw{code:"denied"};
-  if(!res.ok||!j||!j.ok)throw{code:"server"};
+  if(!res.ok||!j||!j.ok)throw{code:(j&&j.error)||"server"};
   return j;
 }
 function errText(err){const c=err&&err.code;return c==="offline"?T("Sin internet. Estás viendo la última copia guardada."):c==="denied"?T("La clave de acceso no es válida."):T("No se pudo cargar la lista. Intenta de nuevo en un rato.")}
 async function load(){
   try{const j=await call("list");if(j.lang&&j.lang!==LANG&&!/[?&]l=/.test(location.search)){store.set("pc.lang",j.lang);location.reload();return}store.set("pc.lang",LANG);ROLE=j.role==="view"?"view":"edit";store.set("pc.role",ROLE);rows=j.rows.map(norm);store.set("pc.rows",rows);
+    if(Array.isArray(j.lists)){PROFILE=j.profile||null;store.set("pc.profile",PROFILE);if(j.list){LIST=j.list;store.set("pc.list",LIST)}setLists(j.lists)}else if(LISTS){LISTS=null;store.del("pc.lists")}
     SHARED=(Array.isArray(j.shared)?j.shared:[]).filter(s=>s&&Array.isArray(s.rows)&&s.rows.length).map(s=>({id:s.id,owner:String(s.owner||"Por comer"),rows:s.rows.map(x=>Object.assign(norm(x),{saved:!!x.saved}))}));store.set("pc.shared",SHARED);
     if(!load.done&&!rows.length&&sh()&&!store.get("pc.seenShared",false)){TAB="shared";store.set("pc.tab",TAB);store.set("pc.seenShared",true);alertMsg(LANG==="en"?`Welcome! This is ${sh().owner}'s list. Save the places you like to your own list, or search for a restaurant with + Add.`:`¡Bienvenido! Esta es la lista de ${sh().owner}. Guarda en tu lista los lugares que te gusten, o busca un restaurante con + Agregar.`);applyRole();render(true);load.done=true;return}
     if(!sh()&&TAB==="shared"){TAB="mine";store.set("pc.tab",TAB)}
     applyRole();alertMsg("");render(!load.done);load.done=true;if(sel&&$("sheet").classList.contains("on")&&!placing)open(sel)}
-  catch(err){if(err.code==="denied"){lock();return}alertMsg(errText(err)+(rows.length&&err.code!=="offline"?T(" Mientras tanto ves la última copia."):""))}
+  catch(err){if(err.code==="denied"){lock();return}if(err.code==="no_list"&&LIST){LIST="";store.del("pc.list");rows=[];load.done=false;return load()}alertMsg(errText(err)+(rows.length&&err.code!=="offline"?T(" Mientras tanto ves la última copia."):""))}
 }
 async function save(r,fields,local,msg,btn){
   const before={...r};Object.assign(r,local);render(false);if(btn)btn.disabled=true;
@@ -489,11 +526,183 @@ $("seg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
 $("q").addEventListener("input",e=>{F.q=e.target.value;render(false)});
 $("list").addEventListener("click",e=>{const t=e.target.closest("[data-t]");if(t)return setTab(t.dataset.t);const b=e.target.closest(".item");if(b)open(b.dataset.id)});
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b)setTab(b.dataset.t)});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(placing){placing=null;$("banner").style.display="none"}else close()}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("drawer").classList.contains("on"))return menu(false);if(e.key==="Escape"){if(placing){placing=null;$("banner").style.display="none"}else close()}});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&KEY&&Date.now()-(load.at||0)>60000){load.at=Date.now();load()}});
 
+/* menu: profile and several lists, shared with friends (personal links only; LISTS is null otherwise) */
+const L=(es,en)=>LANG==="en"?en:es;
+let LIST=store.get("pc.list",""),LISTS=store.get("pc.lists",null),PROFILE=store.get("pc.profile",null);
+const JOIN=(location.search.match(/[?&]join=([A-Za-z0-9_-]+)/)||[])[1]||"";
+const curList=()=>LISTS&&(LISTS.find(l=>l.id===LIST)||LISTS[0])||null;
+const listName=()=>{const c=curList();return c?c.name:T("Mi lista")};
+/* Lists a place can go to from the open sheet: every list the person can edit, minus the one it is in. */
+const otherLists=()=>LISTS?LISTS.filter(l=>l.role!=="viewer"&&(onShared()||l.id!==(curList()||{}).id)):[];
+const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h};
+const av=(n,cls)=>`<span class="av ${cls||""}" style="background:hsl(${hue(n)} 55% 40%)">${esc((String(n||"?").trim().charAt(0)||"?").toUpperCase())}</span>`;
+const nPlaces=n=>n+" "+L(n===1?"lugar":"lugares",n===1?"place":"places");
+const roleTxt=l=>l.role==="owner"?(l.members>1?L(`Tuya · con ${l.members-1} más`,`Yours · with ${l.members-1} more`):L("Tuya","Yours")):l.role==="viewer"?L(`De ${l.owner} · solo ver`,`${l.owner}'s · view only`):L(`De ${l.owner} · puedes editar`,`${l.owner}'s · you can edit`);
+function setLists(l){LISTS=Array.isArray(l)?l:null;store.set("pc.lists",LISTS);if(LISTS&&LIST&&!LISTS.some(x=>x.id===LIST)){LIST=LISTS[0]?LISTS[0].id:"";store.set("pc.list",LIST)}renderMenu()}
+function renderMenu(){
+  $("menuBtn").hidden=!LISTS;
+  if(!LISTS)return;
+  const p=PROFILE||{name:""};
+  $("menuBtn").innerHTML=av(p.name||"?");
+  const cur=onShared()?null:(curList()||{}).id;
+  const item=l=>`<li><button class="dl" type="button" data-l="${esc(l.id)}" aria-current="${l.id===cur}">${av(l.name,"sq")}<span><b>${esc(l.name)}</b><small>${nPlaces(l.n)} · ${esc(roleTxt(l))}</small></span></button><button class="dm" type="button" data-lm="${esc(l.id)}" aria-label="${L("Opciones de ","Options for ")}${esc(l.name)}">⋯</button></li>`;
+  const mine=LISTS.filter(l=>l.role==="owner"),shared=LISTS.filter(l=>l.role!=="owner"),s=sh();
+  $("drawer").innerHTML=`<button class="dprof" type="button" data-d="profile">${av(p.name||"?","lg")}<span><b>${esc(p.name||L("Tu perfil","Your profile"))}</b><small>${L("Ver perfil","View profile")}</small></span></button>
+   <h3>${L("Tus listas","Your lists")}</h3><ul>${mine.map(item).join("")}</ul>
+   <button class="dnew" type="button" data-d="new"><span class="av sq plus">+</span>${L("Crear lista","New list")}</button>
+   ${shared.length?`<h3>${L("Compartidas contigo","Shared with you")}</h3><ul>${shared.map(item).join("")}</ul>`:""}
+   ${s?`<h3>${L("Para descubrir","Discover")}</h3><ul><li><button class="dl" type="button" data-d="shared" aria-current="${onShared()}">${av(s.owner,"sq")}<span><b>${esc(L("Lista de "+s.owner,s.owner+"'s list"))}</b><small>${nPlaces(s.rows.length)} · ${L("guarda los que te gusten","save the ones you like")}</small></span></button></li></ul>`:""}`;
+}
+function menu(on){
+  if(on&&!LISTS)return;
+  $("drawer").classList.toggle("on",on);$("scrim").classList.toggle("on",on);$("drawer").setAttribute("aria-hidden",String(!on));
+  if(on){renderMenu();$("drawer").scrollTop=0;const f=$("drawer").querySelector("button");if(f)f.focus({preventScroll:true})}
+}
+function switchList(id){
+  menu(false);
+  if(id===(curList()||{}).id&&!onShared())return;
+  LIST=id;store.set("pc.list",id);TAB="mine";store.set("pc.tab",TAB);sel=null;$("sheet").classList.remove("on");
+  rows=[];store.del("pc.rows");F.city="all";F.cat="all";F.prio="all";alertMsg("");
+  render(false);$("stats").textContent=T("Cargando tu lista…");load.done=false;load.at=Date.now();load();
+}
+async function refreshLists(){try{const j=await call("me");PROFILE=j.profile;store.set("pc.profile",PROFILE);setLists(j.lists);renderTabs()}catch(e){}}
+$("menuBtn").addEventListener("click",()=>menu(true));
+$("scrim").addEventListener("click",()=>menu(false));
+$("drawer").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.l)return switchList(b.dataset.l);
+  if(b.dataset.lm){menu(false);return listSheet(b.dataset.lm)}
+  const d=b.dataset.d;menu(false);
+  if(d==="profile")profileSheet();else if(d==="new")newListSheet();else if(d==="shared")setTab("shared");
+});
+/* swipe: from the left edge to open, to the left to close */
+{let sx=null,sy=0,from="";
+document.addEventListener("touchstart",e=>{const t=e.touches[0];const on=$("drawer").classList.contains("on");
+  if(on||(LISTS&&t.clientX<22&&!$("sheet").classList.contains("on"))){sx=t.clientX;sy=t.clientY;from=on?"close":"open"}else sx=null},{passive:true});
+document.addEventListener("touchend",e=>{if(sx==null)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=Math.abs(t.clientY-sy);sx=null;
+  if(dy>60)return;if(from==="open"&&dx>60)menu(true);if(from==="close"&&dx<-60)menu(false)},{passive:true});}
+
+function sheet(html){
+  $("sheet").innerHTML=`<div class="grab"></div><button class="x" type="button" data-act="close" aria-label="${T("Cerrar")}">×</button>`+html;
+  $("sheet").dataset.id="";$("sheet").dataset.list="";$("sheet").classList.add("on");$("sheet").scrollTop=0;
+}
+async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){const i=document.createElement("textarea");i.value=t;document.body.appendChild(i);i.select();let ok=false;try{ok=document.execCommand("copy")}catch(x){}i.remove();return ok}}
+function newListSheet(){
+  const sug=LANG==="en"?["Lima","London","Weekend trip","Date night","Brunch spots"]:["Lima","Londres","Viaje","Para una cita","Brunch"];
+  sheet(`<h2>${L("Nueva lista","New list")}</h2><form id="nlF"><label for="nlN">${L("Nombre","Name")}</label><input class="f" id="nlN" maxlength="60" required autocomplete="off" placeholder="${L("Ej. Lima, Londres, Viaje a Cusco","e.g. Lima, London, Paris trip")}">
+   <div class="row">${sug.map(x=>`<button class="cat" type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join("")}</div>
+   <p class="note">${L("Después puedes invitar a tus amigos a verla o a agregar lugares.","Then you can invite friends to see it or add places.")}</p>
+   <div class="row"><button class="btn p" type="submit">${L("Crear lista","Create list")}</button></div></form>`);
+  $("nlN").focus();
+  $("nlF").addEventListener("submit",async ev=>{ev.preventDefault();const btn=$("nlF").querySelector("[type=submit]");btn.disabled=true;
+    try{const j=await call("list_create",{name:$("nlN").value});setLists(j.lists);toast(L("Lista creada","List created"));switchList(j.id)}
+    catch(err){btn.disabled=false;toast(err.code==="too_many"?L("Llegaste al máximo de listas.","You reached the list limit."):errText(err))}});
+}
+function profileSheet(){
+  const p=PROFILE||{name:"",want:0,visited:0},home=LISTS&&LISTS.find(l=>l.id===p.home);
+  sheet(`<div class="prof">${av(p.name||"?","xl")}<div><h2>${esc(p.name||L("Tu perfil","Your profile"))}</h2><div class="meta">${LISTS.length} ${L(LISTS.length===1?"lista":"listas",LISTS.length===1?"list":"lists")} · ${p.want||0} ${L("por ir","to visit")} · ${p.visited||0} ${L("visitados","visited")}</div></div></div>
+   <form id="pfF"><label for="pfN">${L("Tu nombre (lo ven tus amigos)","Your name (your friends see it)")}</label><div class="row" style="margin:0"><input class="f" id="pfN" maxlength="40" required value="${esc(p.name)}" style="flex:1 1 160px"><button class="btn" type="submit">${L("Guardar","Save")}</button></div></form>
+   ${home?`<p class="note">📥 ${L("Los reels que mandas por WhatsApp llegan a","Reels you send on WhatsApp land in")} <b>${esc(home.name)}</b>. ${L("Puedes cambiarlo en ⋯ de cualquier lista tuya.","You can change it from ⋯ on any of your lists.")}</p>`:""}
+   <h3 class="sub">${L("Tu link personal","Your personal link")}</h3><p class="note">${L("Es tu llave: ábrelo en otro celular para entrar con tu cuenta. No lo compartas. Para compartir una lista, usa ⋯ › Invitar.","It's your key: open it on another phone to sign in. Don't share it. To share a list, use ⋯ › Invite.")}</p>
+   <div class="row"><button class="btn" type="button" data-ls="mylink">${L("Copiar mi link","Copy my link")}</button></div>`);
+  $("pfF").addEventListener("submit",async ev=>{ev.preventDefault();const btn=$("pfF").querySelector("[type=submit]");btn.disabled=true;
+    try{const j=await call("profile",{name:$("pfN").value});PROFILE=j.profile;store.set("pc.profile",PROFILE);renderMenu();toast(L("Nombre guardado","Name saved"));profileSheet()}
+    catch(err){btn.disabled=false;toast(errText(err))}});
+}
+async function listSheet(id){
+  const l=LISTS&&LISTS.find(x=>x.id===id);if(!l)return;
+  const owner=l.role==="owner",home=PROFILE&&PROFILE.home===id,isOpen=!onShared()&&(curList()||{}).id===id;
+  sheet(`<div class="prof">${av(l.name,"sq")}<div><h2>${esc(l.name)}</h2><div class="meta">${nPlaces(l.n)} · ${esc(roleTxt(l))}</div></div></div>
+   ${owner?`<form id="rnF"><label for="rnN">${L("Nombre de la lista","List name")}</label><div class="row" style="margin:0"><input class="f" id="rnN" maxlength="60" required value="${esc(l.name)}" style="flex:1 1 160px"><button class="btn" type="submit">${L("Guardar","Save")}</button></div></form>`:""}
+   ${l.role!=="viewer"?`<h3 class="sub">${L("Compartir con amigos","Share with friends")}</h3><p class="note">${L("Manda el link por WhatsApp. Quien lo abra tendrá esta lista en su menú.","Send the link on WhatsApp. Whoever opens it gets this list in their menu.")}</p>
+    <div class="row">${owner?`<button class="btn p" type="button" data-ls="inv-edit">${L("Invitar a editar","Invite to edit")}</button>`:""}<button class="btn" type="button" data-ls="inv-view">${L("Invitar solo a ver","Invite to view")}</button></div><div id="invOut"></div>`:""}
+   <h3 class="sub">${L("Personas","People")}</h3><ul class="res" id="mem"><li><span class="meta">${T("Buscando…")}</span></li></ul>
+   <div class="row">${isOpen?"":`<button class="btn" type="button" data-ls="open">${L("Abrir lista","Open list")}</button>`}${l.role!=="viewer"&&!home?`<button class="btn" type="button" data-ls="home">📥 ${L("Recibir aquí mis reels","Get my reels here")}</button>`:""}</div>
+   ${home?`<p class="note">📥 ${L("Aquí llegan los reels que mandas por WhatsApp.","Reels you send on WhatsApp land here.")}</p>`:""}
+   <div class="row">${owner?`<button class="btn danger" type="button" data-ls="del">${L("Borrar lista","Delete list")}</button>`:`<button class="btn danger" type="button" data-ls="leave">${L("Salir de la lista","Leave list")}</button>`}</div>`);
+  $("sheet").dataset.list=id;
+  if(owner)$("rnF").addEventListener("submit",async ev=>{ev.preventDefault();const btn=$("rnF").querySelector("[type=submit]");btn.disabled=true;
+    try{const j=await call("list_rename",{list:id,name:$("rnN").value});setLists(j.lists);renderTabs();toast(L("Nombre guardado","Name saved"));listSheet(id)}
+    catch(err){btn.disabled=false;toast(errText(err))}});
+  try{const j=await call("members",{list:id});if($("sheet").dataset.list!==id||!$("mem"))return;
+    const rl={owner:L("Dueño","Owner"),editor:L("Puede editar","Can edit"),viewer:L("Solo ver","View only")};
+    $("mem").innerHTML=j.members.map(m=>`<li><span class="mem">${av(m.name)}<span><b>${esc(m.name)}${m.me?" ("+L("tú","you")+")":""}</b><span class="meta">${rl[m.role]}</span></span></span>${owner&&!m.me&&m.role!=="owner"?`<button class="btn" type="button" data-ls="rm" data-u="${esc(m.id)}">${L("Quitar","Remove")}</button>`:""}</li>`).join("")
+      +(j.members.length<2?`<li><span class="meta">${L("Solo tú por ahora.","Just you for now.")}</span></li>`:"");}
+  catch(err){if($("mem"))$("mem").innerHTML=`<li><span class="meta">${esc(errText(err))}</span></li>`}
+}
+function pickList(mode){
+  const box=$("mvBox");if(!box)return;
+  const opts=otherLists();
+  box.innerHTML=`<h3 class="sub">${mode==="move"?L("¿A qué lista?","Which list?"):L("Guardar en…","Save to…")}</h3><ul class="res">${opts.map(l=>`<li><span><b>${esc(l.name)}</b><span class="meta">${nPlaces(l.n)}</span></span><span class="row" style="margin:0">${mode==="move"?`<button class="btn" type="button" data-mv="${esc(l.id)}" data-mode="copy">${L("Copiar","Copy")}</button><button class="btn g" type="button" data-mv="${esc(l.id)}" data-mode="move">${L("Mover","Move")}</button>`:`<button class="btn g" type="button" data-mv="${esc(l.id)}" data-mode="copy">${L("Guardar","Save")}</button>`}</span></li>`).join("")}</ul>`;
+  box.scrollIntoView({block:"nearest",behavior:"smooth"});
+}
+$("sheet").addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.sug!=null){$("nlN").value=b.dataset.sug;$("nlN").focus();return}
+  if(b.dataset.act==="mvpick")return pickList(canEdit()?"move":"copy");
+  if(b.dataset.act==="cppick")return pickList("copy");
+  if(b.dataset.mv){
+    const src=onShared()&&sh()?sh().rows:rows,r=src.find(x=>x.id===$("sheet").dataset.id),to=LISTS.find(l=>l.id===b.dataset.mv);if(!r||!to)return;
+    b.disabled=true;
+    try{
+      if(b.dataset.mode==="move"){const j=await call("move",{id:r.id,to:to.id});rows=rows.filter(x=>x.id!==r.id);store.set("pc.rows",rows);close();toast(L("Movido a ","Moved to ")+to.name);
+        if(!j.already)to.n++;const c=curList();if(c)c.n=Math.max(0,c.n-1);setLists(LISTS);render(false)}
+      else{const j=await call("copy",{from:r.id,to:to.id});if(!j.already)to.n++;setLists(LISTS);b.outerHTML=`<span class="saved">✓ ${j.already?L("Ya estaba","Already there"):L("Guardado","Saved")}</span>`}
+    }catch(err){b.disabled=false;toast(errText(err))}
+    return;
+  }
+  const a=b.dataset.ls;if(!a)return;
+  if(a==="mylink"){toast(await copyText(location.origin+"/?k="+KEY+(LANG==="en"?"&l=en":""))?L("Link copiado. Guárdalo en un lugar seguro.","Link copied. Keep it somewhere safe."):L("No pude copiarlo","Couldn't copy it"));return}
+  const id=$("sheet").dataset.list,l=LISTS&&LISTS.find(x=>x.id===id);if(!l)return;
+  try{
+    if(a==="inv-edit"||a==="inv-view"){b.disabled=true;const j=await call("invite",{list:id,role:a==="inv-edit"?"edit":"view"});b.disabled=false;
+      const txt=L(`Te comparto mi lista «${l.name}» en Por comer`,`Here's my list "${l.name}" on Places to Eat`);
+      $("invOut").dataset.txt=txt;
+      $("invOut").innerHTML=`<label for="invU">${a==="inv-edit"?L("Link para editar (cualquiera que lo tenga podrá agregar lugares)","Link to edit (anyone with it can add places)"):L("Link para ver","Link to view")}</label><input class="f" id="invU" readonly value="${esc(j.url)}">
+        <div class="row"><button class="btn g" type="button" data-ls="wa">WhatsApp</button><button class="btn" type="button" data-ls="copy">${L("Copiar link","Copy link")}</button>${navigator.share?`<button class="btn" type="button" data-ls="share">${L("Compartir…","Share…")}</button>`:""}</div>`;
+      return}
+    if(a==="wa"){window.open("https://wa.me/?text="+encodeURIComponent($("invOut").dataset.txt+": "+$("invU").value),"_blank","noopener");return}
+    if(a==="copy"){toast(await copyText($("invU").value)?L("Link copiado","Link copied"):L("No pude copiarlo","Couldn't copy it"));return}
+    if(a==="share"){navigator.share({title:APPNAME,text:$("invOut").dataset.txt,url:$("invU").value}).catch(()=>{});return}
+    if(a==="open"){switchList(id);return}
+    if(a==="home"){b.disabled=true;const j=await call("list_home",{list:id});PROFILE=j.profile;store.set("pc.profile",PROFILE);toast(L("Listo: tus reels llegarán a esta lista","Done: your reels will land in this list"));listSheet(id);return}
+    if(a==="rm"){b.disabled=true;await call("member_remove",{list:id,user:b.dataset.u});b.closest("li").remove();toast(L("Quitado de la lista","Removed from the list"));refreshLists();return}
+    if(a==="del"||a==="leave"){
+      if(!b.dataset.sure){b.dataset.sure="1";b.textContent=a==="del"?L("Toca otra vez para borrarla","Tap again to delete it"):L("Toca otra vez para salir","Tap again to leave");return}
+      b.disabled=true;const j=await call(a==="del"?"list_delete":"list_leave",{list:id});const wasOpen=(curList()||{}).id===id;setLists(j.lists);close();
+      toast(a==="del"?L("Lista borrada","List deleted"):L("Saliste de la lista","You left the list"));if(wasOpen&&LISTS.length)switchList(LISTS[0].id);else renderTabs();return}
+  }catch(err){b.disabled=false;toast(err.code==="main_list"?L("Es la lista de tu link personal: no se puede borrar, pero puedes cambiarle el nombre.","It's your personal link's list: it can't be deleted, but you can rename it."):errText(err))}
+});
+
+/* invite links: /?join=... */
+async function joinFlow(){
+  const box=$("join");box.style.display="grid";box.innerHTML=`<div><h1>${esc(APPNAME)}</h1><p>${T("Cargando tu lista…")}</p></div>`;
+  const done=()=>{box.style.display="none";history.replaceState(null,"","/"+(LANG==="en"?"?l=en":""))};
+  let info;
+  try{info=await call("invite_info",{invite:JOIN})}
+  catch(err){box.innerHTML=`<div><h1>${esc(APPNAME)}</h1><p>${err.code==="invite"?L("Este link de invitación ya no funciona. Pídele a tu amigo uno nuevo.","This invite link no longer works. Ask your friend for a new one."):esc(errText(err))}</p><button class="btn" type="button" id="joinX">${L("Seguir","Continue")}</button></div>`;
+    $("joinX").onclick=()=>{done();if(!KEY)$("gate").style.display="grid"};return}
+  /* Someone with a personal link just adds the list; anyone else gets their own account by typing a name. */
+  let known=false;if(KEY){try{await call("me");known=true}catch(e){}}
+  box.innerHTML=`<div><h1>${esc(APPNAME)}</h1><p><b>${esc(info.by)}</b> ${L("te invitó a su lista","invited you to their list")} <b>«${esc(info.name)}»</b> (${nPlaces(info.n)}). ${info.role==="edit"?L("Podrás agregar lugares y marcar los que visiten.","You'll be able to add places and mark the ones you visit."):L("Podrás verla y guardar sus lugares en tus listas.","You'll be able to see it and save its places to your lists.")}</p>
+    <form id="joinF">${known?"":`<input class="f" id="joinN" maxlength="40" required autocomplete="given-name" placeholder="${L("¿Cómo te llamas?","What's your name?")}">`}<button class="btn" type="submit">${known?L("Agregar a mis listas","Add to my lists"):L("Entrar","Join")}</button></form>
+    <button class="link" type="button" id="joinX" style="color:#fff">${L("Ahora no","Not now")}</button></div>`;
+  $("joinX").onclick=()=>{done();if(!KEY)$("gate").style.display="grid"};
+  if(!known)$("joinN").focus();
+  $("joinF").addEventListener("submit",async ev=>{ev.preventDefault();const btn=$("joinF").querySelector("[type=submit]");btn.disabled=true;
+    try{const j=await call("join",{invite:JOIN,name:known?"":$("joinN").value,lang:LANG});
+      if(j.k){KEY=j.k;store.set("pc.k",KEY);store.set("pc.seenShared",true)}
+      LIST=j.list;store.set("pc.list",LIST);done();if(j.k)history.replaceState(null,"","/?k="+encodeURIComponent(KEY)+(LANG==="en"?"&l=en":""));
+      $("gate").style.display="none";TAB="mine";store.set("pc.tab",TAB);rows=[];load.done=false;load.at=Date.now();await load();
+      toast(L(`«${j.name}» ya está en tu menú`,`"${j.name}" is now in your menu`))}
+    catch(err){btn.disabled=false;toast(err.code==="invite"?L("Este link de invitación ya no funciona.","This invite link no longer works."):errText(err))}});
+}
+
 /* access */
-function lock(){store.del("pc.k");store.del("pc.role");store.del("pc.rows");store.del("pc.shared");KEY="";rows=[];SHARED=[];TAB="mine";render(false);$("gate").style.display="grid"}
+function lock(){store.del("pc.k");store.del("pc.role");store.del("pc.rows");store.del("pc.shared");["pc.list","pc.lists","pc.profile"].forEach(store.del);KEY="";rows=[];SHARED=[];TAB="mine";LIST="";LISTS=null;PROFILE=null;menu(false);render(false);$("gate").style.display="grid"}
 $("gateF").addEventListener("submit",e=>{e.preventDefault();const k=$("gateK").value.trim().replace(/^.*[?&]k=/,"").replace(/[^A-Za-z0-9_-]/g,"");if(!k)return;
   KEY=k;store.set("pc.k",k);history.replaceState(null,"","/?k="+encodeURIComponent(k));$("gate").style.display="none";load.at=Date.now();load()});
 
@@ -521,7 +730,8 @@ applyRole();
 /* If location is already allowed, refresh distances quietly (never prompts). */
 if(navigator.permissions&&navigator.geolocation)navigator.permissions.query({name:"geolocation"}).then(s=>{if(s.state==="granted")navigator.geolocation.getCurrentPosition(p=>{setMe(p);render(false)},()=>{},{timeout:10000,maximumAge:300000})}).catch(()=>{});
 const cached=store.get("pc.rows",null);
-if(!KEY){$("gate").style.display="grid";render(true)}
+if(JOIN)joinFlow();
+if(!KEY){if(!JOIN)$("gate").style.display="grid";render(true)}
 else{if(Array.isArray(cached)&&cached.length){rows=cached.map(norm);render(true);$("stats").textContent+=LANG==="en"?" · updating…":" · actualizando…"}else render(true);load.at=Date.now();load()}
 }
 </script>

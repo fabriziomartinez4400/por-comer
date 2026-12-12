@@ -20,15 +20,15 @@ export const newToken = () => randomBytes(18).toString("base64url"); // 24 chars
 
 export const cleanKey = k => String(k || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
 
-// Resolves a ?k= value to { list_id, role, city, lang } or null.
+// Resolves a ?k= value to { list_id, user_id, role, city, lang } or null.
 export async function resolveLink(k) {
   const key = cleanKey(k);
   if (key.length < 12) return null;
   const r = await q(
-    `SELECT list_id, role, city_filter, lang FROM access_links
+    `SELECT list_id, user_id, role, city_filter, lang FROM access_links
       WHERE token_hash = $1 AND revoked_at IS NULL`, [hashToken(key)]);
   if (!r.length) return null;
-  return { list_id: r[0].list_id, role: r[0].role, city: r[0].city_filter || "", lang: r[0].lang || "es" };
+  return { list_id: r[0].list_id, user_id: r[0].user_id || null, role: r[0].role, city: r[0].city_filter || "", lang: r[0].lang || "es" };
 }
 
 export const STATUS = ["Want to go", "Visited", "Not interested"];
@@ -166,7 +166,10 @@ export async function featuredLists() {
   const ids = String(process.env.FEATURED_LIST_IDS || "").split(",").map(s => s.trim()).filter(s => /^[0-9a-f-]{36}$/i.test(s));
   const sql = `SELECT l.id, l.name, coalesce(nullif(u.display_name, ''), 'Por comer') AS owner FROM lists l JOIN users u ON u.id = l.owner_id`;
   if (ids.length) return q(`${sql} WHERE l.id = ANY($1::uuid[])`, [ids]);
-  return q(`${sql} WHERE u.display_name = $1 ORDER BY l.created_at LIMIT 1`, [process.env.OWNER_NAME || "Fabrizio"]);
+  // The list of the original edit link (made by /api/admin/setup) stays featured even if the owner renames their profile.
+  return q(`${sql} WHERE l.id = coalesce((SELECT list_id FROM access_links WHERE label = 'Legacy edit link' ORDER BY created_at LIMIT 1),
+    (SELECT l2.id FROM lists l2 JOIN users u2 ON u2.id = l2.owner_id WHERE u2.display_name = $1 ORDER BY l2.created_at LIMIT 1))`,
+    [process.env.OWNER_NAME || "Fabrizio"]);
 }
 
 // Same restaurant already in list $1? Matches the same catalogue row, or the same name in the same city

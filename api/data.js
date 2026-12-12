@@ -3,8 +3,11 @@
 // k is the access link token; it decides the list, the role (edit/view), a city filter and the language.
 // Also: "list" returns `shared` (the featured lists everyone can see), "copy" saves an item of a shared
 // list into the caller's list, and "search" finds restaurants by name (shared lists + OpenStreetMap).
+// Several lists: with a personal link, `list` picks which of the person's lists a call works on; menu,
+// profile and sharing actions live in _lib/lists.js. "invite_info" and "join" work without a link.
 import { MIGRATIONS } from "./_lib/schema.js";
 import { q, resolveLink, splitFields, toRow, ROW_SELECT, insertPlace, insertItem, findPlace, featuredLists, IN_LIST, searchOsm } from "./_lib/core.js";
+import { scope, listAction, myLists, profile, inviteInfo, join, memberListIds, editableListIds } from "./_lib/lists.js";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 // Rows of a shared list as other people see them: no private notes, plus whether the caller already has the place.
@@ -16,9 +19,9 @@ let migrated = null;
 const migrate = () => (migrated ||= (async () => { for (const m of MIGRATIONS) await q(m); })().catch(e => { migrated = null; throw e; }));
 
 async function sharedLists(link) {
-  const out = [];
+  const out = [], mine = new Set(await memberListIds(link));
   for (const l of await featuredLists()) {
-    if (l.id === link.list_id) continue;
+    if (l.id === link.list_id || mine.has(l.id)) continue;
     const rows = await q(`${SHARED_SELECT} WHERE i.list_id = $1 AND i.status <> 'Not interested' ORDER BY i.created_at DESC`, [l.id, link.list_id]);
     out.push({ id: l.id, owner: l.owner, name: l.name, rows: rows.map(sharedRow) });
   }
@@ -39,16 +42,26 @@ export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ ok: false, error: "method" });
   const b = parse(req);
   try {
-    const link = await resolveLink(b.k);
-    if (!link) return denied(res);
     await migrate();
+    if (b.action === "invite_info") {
+      const inv = await inviteInfo(b.invite);
+      return res.status(200).json(inv ? { ok: true, name: inv.name, by: inv.by, n: inv.n, role: inv.role === "viewer" ? "view" : "edit" } : { ok: false, error: "invite" });
+    }
+    const base = await resolveLink(b.k);
+    if (b.action === "join") return join(base, b, res);
+    if (!base) return denied(res);
+    if (await listAction(base, b, res)) return;
+    const link = await scope(base, b.list);
+    if (!link) return res.status(200).json({ ok: false, error: "no_list" });
 
     if (b.action === "list") {
       const rows = link.city
         ? await q(`${ROW_SELECT} WHERE i.list_id = $1 AND p.city = $2 ORDER BY i.created_at DESC`, [link.list_id, link.city])
         : await q(`${ROW_SELECT} WHERE i.list_id = $1 ORDER BY i.created_at DESC`, [link.list_id]);
       const shared = await sharedLists(link).catch(e => { console.error("shared", e && e.message); return []; });
-      return res.status(200).json({ ok: true, role: link.role, lang: link.lang, rows: rows.map(toRow), shared });
+      const [lists, me] = link.multi ? await Promise.all([myLists(base), profile(base)]) : [null, null];
+      return res.status(200).json({ ok: true, role: link.role, lang: link.lang, list: link.list_id, rows: rows.map(toRow), shared,
+        ...(lists ? { lists, profile: me } : {}) });
     }
 
     if (b.action === "search") {
@@ -101,14 +114,17 @@ export default async function handler(req, res) {
     if (b.action === "copy") {
       const from = String(b.from || "");
       if (!UUID.test(from)) return denied(res);
-      const ids = (await featuredLists()).map(l => l.id).filter(id => id !== link.list_id);
+      // From a featured list or any list the person belongs to, into the open list or `to` (one they can edit).
+      const to = b.to && b.to !== link.list_id ? String(b.to) : link.list_id;
+      if (to !== link.list_id && !(await editableListIds(base)).includes(to)) return denied(res);
+      const ids = [...(await featuredLists()).map(l => l.id), ...(await memberListIds(base))].filter(id => id !== to);
       const src = await q(`SELECT i.*, ${IN_LIST("$3", "p")} AS saved FROM list_items i JOIN places p ON p.id = i.place_id
-        WHERE i.id = $1 AND i.list_id = ANY($2::uuid[])`, [from, ids, link.list_id]);
+        WHERE i.id = $1 AND i.list_id = ANY($2::uuid[])`, [from, ids, to]);
       if (!src.length) return denied(res);
       const s = src[0];
       if (s.saved) return res.status(200).json({ ok: true, already: true });
       const id = await insertItem({
-        list_id: link.list_id, place_id: s.place_id, must_order: s.must_order, offer: s.offer, offer_until: s.offer_until,
+        list_id: to, place_id: s.place_id, must_order: s.must_order, offer: s.offer, offer_until: s.offer_until,
         recommended_by: s.recommended_by, recommender_url: s.recommender_url, source_video: s.source_video,
         thumbnail_url: s.thumbnail_url, added_via: "Shared list"
       });
