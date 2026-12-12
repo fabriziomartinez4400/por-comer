@@ -1,7 +1,24 @@
 // The app's own API. Same contract as the old n8n webhook (12_Por_Comer_API):
 // POST form field payload = JSON { k, action: "list" | "update" | "create", id?, fields? }.
 // k is the access link token; it decides the list, the role (edit/view), a city filter and the language.
-import { q, resolveLink, splitFields, toRow, ROW_SELECT, insertPlace, insertItem } from "./_lib/core.js";
+// Also: "list" returns `shared` (the featured lists everyone can see), "copy" saves an item of a shared
+// list into the caller's list, and "search" finds restaurants by name (shared lists + OpenStreetMap).
+import { q, resolveLink, splitFields, toRow, ROW_SELECT, insertPlace, insertItem, findPlace, featuredLists, IN_LIST, searchOsm } from "./_lib/core.js";
+
+const UUID = /^[0-9a-f-]{36}$/i;
+// Rows of a shared list as other people see them: no private notes, plus whether the caller already has the place.
+const SHARED_SELECT = ROW_SELECT.replace(" FROM list_items", `, ${IN_LIST("$2", "p")} AS saved FROM list_items`);
+const sharedRow = r => ({ ...toRow(r), notes: "", saved: !!r.saved });
+
+async function sharedLists(link) {
+  const out = [];
+  for (const l of await featuredLists()) {
+    if (l.id === link.list_id) continue;
+    const rows = await q(`${SHARED_SELECT} WHERE i.list_id = $1 AND i.status <> 'Not interested' ORDER BY i.created_at DESC`, [l.id, link.list_id]);
+    out.push({ id: l.id, owner: l.owner, name: l.name, rows: rows.map(sharedRow) });
+  }
+  return out;
+}
 
 function parse(req) {
   let b = req.body || {};
@@ -24,7 +41,28 @@ export default async function handler(req, res) {
       const rows = link.city
         ? await q(`${ROW_SELECT} WHERE i.list_id = $1 AND p.city = $2 ORDER BY i.created_at DESC`, [link.list_id, link.city])
         : await q(`${ROW_SELECT} WHERE i.list_id = $1 ORDER BY i.created_at DESC`, [link.list_id]);
-      return res.status(200).json({ ok: true, role: link.role, lang: link.lang, rows: rows.map(toRow) });
+      const shared = await sharedLists(link).catch(e => { console.error("shared", e && e.message); return []; });
+      return res.status(200).json({ ok: true, role: link.role, lang: link.lang, rows: rows.map(toRow), shared });
+    }
+
+    if (b.action === "search") {
+      const text = String(b.q || "").replace(/\s+/g, " ").trim().slice(0, 80);
+      if (text.length < 2) return res.status(200).json({ ok: true, shared: [], osm: [] });
+      const lat = Number(b.lat), lng = Number(b.lng);
+      const near = isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (b.lat !== "" && b.lat != null) ? [lat, lng] : null;
+      const ids = (await featuredLists()).map(l => l.id).filter(id => id !== link.list_id);
+      const like = "%" + text.toLowerCase().replace(/[%_\\]/g, m => "\\" + m) + "%";
+      const [shared, osm, mine] = await Promise.all([
+        ids.length ? q(`${SHARED_SELECT} WHERE i.list_id = ANY($1::uuid[]) AND i.status <> 'Not interested'
+          AND lower(p.name) LIKE $3 ORDER BY i.created_at DESC LIMIT 8`, [ids, link.list_id, like]) : [],
+        searchOsm(text, near),
+        q(`SELECT lower(p.name) AS n, p.city FROM list_items i JOIN places p ON p.id = i.place_id WHERE i.list_id = $1`, [link.list_id])
+      ]);
+      const have = new Set(mine.map(m => m.n + "|" + m.city));
+      return res.status(200).json({
+        ok: true, shared: shared.map(sharedRow),
+        osm: osm.map(p => ({ ...p, saved: have.has(p.name.toLowerCase() + "|" + p.city) }))
+      });
     }
 
     if (link.role !== "edit") return denied(res);
@@ -54,9 +92,29 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, id, url: "" });
     }
 
+    if (b.action === "copy") {
+      const from = String(b.from || "");
+      if (!UUID.test(from)) return denied(res);
+      const ids = (await featuredLists()).map(l => l.id).filter(id => id !== link.list_id);
+      const src = await q(`SELECT i.*, ${IN_LIST("$3", "p")} AS saved FROM list_items i JOIN places p ON p.id = i.place_id
+        WHERE i.id = $1 AND i.list_id = ANY($2::uuid[])`, [from, ids, link.list_id]);
+      if (!src.length) return denied(res);
+      const s = src[0];
+      if (s.saved) return res.status(200).json({ ok: true, already: true });
+      const id = await insertItem({
+        list_id: link.list_id, place_id: s.place_id, must_order: s.must_order, offer: s.offer, offer_until: s.offer_until,
+        recommended_by: s.recommended_by, recommender_url: s.recommender_url, source_video: s.source_video,
+        thumbnail_url: s.thumbnail_url, added_via: "Shared list"
+      });
+      const row = await q(`${ROW_SELECT} WHERE i.id = $1`, [id]);
+      return res.status(200).json({ ok: true, id, row: toRow(row[0]) });
+    }
+
     if (b.action === "create") {
       if (!place.name) return denied(res);
-      const placeId = await insertPlace(place);
+      const placeId = (await findPlace(place)) || (await insertPlace(place));
+      const dup = await q(`SELECT id FROM list_items WHERE list_id = $1 AND place_id = $2`, [link.list_id, placeId]);
+      if (dup.length) return res.status(200).json({ ok: true, id: dup[0].id, url: "", already: true });
       const id = await insertItem({ ...item, list_id: link.list_id, place_id: placeId, added_via: "Map app" });
       return res.status(200).json({ ok: true, id, url: "" });
     }

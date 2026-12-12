@@ -156,3 +156,64 @@ export function secretOk(given, expected) {
   for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return d === 0;
 }
+
+// Lists every user can see from the app's "shared" tab (the owner's list, so a new
+// person's app is never empty). FEATURED_LIST_IDS (comma-separated uuids) overrides;
+// by default it is the oldest list of the owner user (OWNER_NAME, as in /api/admin/setup).
+export async function featuredLists() {
+  const ids = String(process.env.FEATURED_LIST_IDS || "").split(",").map(s => s.trim()).filter(s => /^[0-9a-f-]{36}$/i.test(s));
+  const sql = `SELECT l.id, l.name, coalesce(nullif(u.display_name, ''), 'Por comer') AS owner FROM lists l JOIN users u ON u.id = l.owner_id`;
+  if (ids.length) return q(`${sql} WHERE l.id = ANY($1::uuid[])`, [ids]);
+  return q(`${sql} WHERE u.display_name = $1 ORDER BY l.created_at LIMIT 1`, [process.env.OWNER_NAME || "Fabrizio"]);
+}
+
+// Same restaurant already in list $1? Matches the same catalogue row, or the same name in the same city
+// (an edited copy of a place gets its own row, see copy on write in data.js).
+export const IN_LIST = (listParam, placeAlias) => `EXISTS (SELECT 1 FROM list_items m JOIN places mp ON mp.id = m.place_id
+  WHERE m.list_id = ${listParam} AND (m.place_id = ${placeAlias}.id OR (lower(mp.name) = lower(${placeAlias}.name) AND mp.city = ${placeAlias}.city)))`;
+
+// Restaurant search on OpenStreetMap data (Photon by Komoot, no key). Returns places in the app's field names.
+const FOOD = new Set(["restaurant", "cafe", "bar", "pub", "fast_food", "ice_cream", "food_court", "biergarten", "bakery", "pastry", "confectionery", "deli", "coffee", "tea", "chocolate", "wine", "beverages"]);
+const OSM_CAT = { cafe: "Coffee and bakery", bakery: "Coffee and bakery", pastry: "Desserts", confectionery: "Desserts", ice_cream: "Desserts", chocolate: "Desserts", coffee: "Coffee and bakery", tea: "Coffee and bakery", bar: "Bars and drinks", pub: "Bars and drinks", biergarten: "Bars and drinks", wine: "Bars and drinks" };
+export function photonToPlace(f) {
+  const p = (f && f.properties) || {}, c = (f && f.geometry && f.geometry.coordinates) || [];
+  if (!p.name || !FOOD.has(p.osm_value) || typeof c[0] !== "number") return null;
+  const cc = String(p.countrycode || "").toUpperCase();
+  const region = [p.county, p.state].join(" ");
+  let city = p.city || p.locality || p.county || "", area = p.district || p.locality || "";
+  if (cc === "PE" && /lima|callao/i.test(region + " " + city)) { if (city && !/^lima$/i.test(city)) area = area || city; city = "Lima"; }
+  if (cc === "GB" && /london/i.test(region + " " + city)) { if (city && !/^london$/i.test(city)) area = area || city; city = "London"; }
+  const street = [p.street, p.housenumber].filter(Boolean).join(" ");
+  return {
+    name: String(p.name).slice(0, 200), city, area: area === city ? "" : area,
+    country: cc === "PE" ? "Peru" : cc === "GB" ? "United Kingdom" : "",
+    address: [street, area || "", city].filter(Boolean).join(", "),
+    lat: +c[1].toFixed(6), lng: +c[0].toFixed(6), cat: OSM_CAT[p.osm_value] || "",
+    kind: p.osm_value, osm: p.osm_type && p.osm_id ? p.osm_type + p.osm_id : ""
+  };
+}
+export async function searchOsm(text, near) {
+  const u = new URL(process.env.PHOTON_URL || "https://photon.komoot.io/api/");
+  u.searchParams.set("q", text);
+  u.searchParams.set("limit", "15");
+  u.searchParams.append("osm_tag", "amenity");
+  u.searchParams.append("osm_tag", "shop");
+  if (near) { u.searchParams.set("lat", String(near[0])); u.searchParams.set("lon", String(near[1])); }
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
+  try {
+    const r = await fetch(u, { signal: ctl.signal, headers: { "User-Agent": "por-comer/1.0 (restaurant list app)" } });
+    if (!r.ok) return [];
+    const j = await r.json();
+    const out = [], seen = new Set();
+    for (const f of j.features || []) {
+      const p = photonToPlace(f);
+      if (!p) continue;
+      const k = p.osm || p.name + p.lat + p.lng;
+      if (seen.has(k)) continue;
+      seen.add(k); out.push(p);
+    }
+    return out.slice(0, 8);
+  } catch (e) {
+    return [];
+  } finally { clearTimeout(t); }
+}
