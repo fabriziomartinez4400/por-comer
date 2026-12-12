@@ -32,6 +32,7 @@ export async function resolveLink(k) {
 }
 
 export const STATUS = ["Want to go", "Visited", "Not interested"];
+export const PRIORITY = ["must", "maybe", "nope"]; // Sí o sí, Tal vez, No creo
 export const CATS = ["Ceviche and seafood", "Peruvian creole", "Nikkei", "Chifa", "Grill and meats", "Pasta and Italian", "Pizza", "Burgers and sandwiches", "Street food", "Asian", "Brunch and breakfast", "Coffee and bakery", "Desserts", "Fine dining", "Bars and drinks", "Other"];
 export const COUNTRIES = ["Peru", "United Kingdom"];
 
@@ -53,6 +54,7 @@ const FIELDS = {
   cat: ["place", "category", v => (CATS.includes(v) ? v : "")],
   price: ["place", "price", v => s(v, 20)],
   status: ["item", "status", v => (STATUS.includes(v) ? v : undefined)],
+  prio: ["item", "priority", v => (PRIORITY.includes(v) ? v : v === "" || v == null ? null : undefined)],
   rating: ["item", "rating", v => { const n = num(v); return n == null ? null : Math.max(1, Math.min(5, Math.round(n))); }],
   visited: ["item", "visited_on", day],
   review: ["item", "review", v => s(v)],
@@ -86,7 +88,7 @@ export function toRow(r) {
     lat: r.lat, lng: r.lng, gmaps: r.gmaps_url, cuisine: r.cuisine || [], price: r.price,
     rec: r.recommended_by, recUrl: r.recommender_url, video: r.source_video,
     offer: r.offer, until: d(r.offer_until), must: r.must_order, rating: r.rating, cat: r.category,
-    thumb: r.thumbnail_url, visited: d(r.visited_on), review: r.review, notes: r.notes,
+    thumb: r.thumbnail_url, visited: d(r.visited_on), review: r.review, notes: r.notes, prio: r.priority || "",
     added: r.created_at ? new Date(r.created_at).toISOString() : ""
   };
 }
