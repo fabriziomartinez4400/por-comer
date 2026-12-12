@@ -35,12 +35,16 @@ export default async function handler(req, res) {
       row = [{ user_id: u[0].id, list_id: l[0].id }];
       isNew = true; wantLink = true;
     }
-    const { user_id, list_id } = row[0];
+    const { user_id } = row[0];
+    // Reels land in the list the person chose in the app (profile > main list), if they can still add to it.
+    const home = isNew ? [] : await q(`SELECT u.home_list_id AS id FROM users u JOIN list_members m ON m.list_id = u.home_list_id
+      AND m.user_id = u.id AND m.role <> 'viewer' WHERE u.id = $1`, [user_id]).catch(() => []); // column comes with the first app call after deploy
+    const list_id = home.length ? home[0].id : row[0].list_id;
     let link;
     if (wantLink) {
-      await q(`UPDATE access_links SET revoked_at = now() WHERE list_id = $1 AND user_id = $2 AND role = 'edit' AND revoked_at IS NULL`, [list_id, user_id]);
+      await q(`UPDATE access_links SET revoked_at = now() WHERE list_id = $1 AND user_id = $2 AND role = 'edit' AND revoked_at IS NULL`, [row[0].list_id, user_id]);
       const t = newToken();
-      await q(`INSERT INTO access_links (token_hash, list_id, user_id, role, label) VALUES ($1, $2, $3, 'edit', 'Personal link')`, [hashToken(t), list_id, user_id]);
+      await q(`INSERT INTO access_links (token_hash, list_id, user_id, role, label) VALUES ($1, $2, $3, 'edit', 'Personal link')`, [hashToken(t), row[0].list_id, user_id]);
       link = SITE + "/?k=" + t;
     }
     return res.status(200).json({ ok: true, user_id, list_id, is_new: isNew, ...(link ? { link } : {}) });
