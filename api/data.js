@@ -3,7 +3,7 @@
 // k is the access link token; it decides the list, the role (edit/view), a city filter and the language.
 // Also: "list" returns `shared` (the featured lists everyone can see), "copy" saves an item of a shared
 // list into the caller's list, and "search" finds restaurants by name (shared lists + OpenStreetMap).
-import { q, resolveLink, splitFields, toRow, ROW_SELECT, insertPlace, insertItem, findPlace, featuredLists, IN_LIST, searchOsm } from "./_lib/core.js";
+import { q, resolveLink, splitFields, toRow, ROW_SELECT, insertPlace, insertItem, findPlace, featuredLists, IN_LIST, searchPlaces, googlePhotoThumb } from "./_lib/core.js";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 // Rows of a shared list as other people see them: no private notes, plus whether the caller already has the place.
@@ -55,7 +55,7 @@ export default async function handler(req, res) {
       const [shared, osm, mine] = await Promise.all([
         ids.length ? q(`${SHARED_SELECT} WHERE i.list_id = ANY($1::uuid[]) AND i.status <> 'Not interested'
           AND lower(p.name) LIKE $3 ORDER BY i.created_at DESC LIMIT 8`, [ids, link.list_id, like]) : [],
-        searchOsm(text, near),
+        searchPlaces(text, near),
         q(`SELECT lower(p.name) AS n, p.city FROM list_items i JOIN places p ON p.id = i.place_id WHERE i.list_id = $1`, [link.list_id])
       ]);
       const have = new Set(mine.map(m => m.n + "|" + m.city));
@@ -115,8 +115,16 @@ export default async function handler(req, res) {
       const placeId = (await findPlace(place)) || (await insertPlace(place));
       const dup = await q(`SELECT id FROM list_items WHERE list_id = $1 AND place_id = $2`, [link.list_id, placeId]);
       if (dup.length) return res.status(200).json({ ok: true, id: dup[0].id, url: "", already: true });
-      const id = await insertItem({ ...item, list_id: link.list_id, place_id: placeId, added_via: "Map app" });
-      return res.status(200).json({ ok: true, id, url: "" });
+      // A place picked from search brings its photo: reuse a thumbnail another list already has for
+      // this place, otherwise fetch the Google photo once and keep it in Blob.
+      let thumb = "";
+      if (b.photo) {
+        const had = await q(`SELECT thumbnail_url FROM list_items WHERE place_id = $1 AND thumbnail_url <> '' LIMIT 1`, [placeId]);
+        thumb = had.length ? had[0].thumbnail_url : await googlePhotoThumb(String(b.photo), place.name);
+      }
+      const id = await insertItem({ ...item, list_id: link.list_id, place_id: placeId, added_via: b.photo || b.ref ? "Search" : "Map app", thumbnail_url: thumb });
+      const row = await q(`${ROW_SELECT} WHERE i.id = $1`, [id]);
+      return res.status(200).json({ ok: true, id, url: "", row: row.length ? toRow(row[0]) : null });
     }
 
     return denied(res);

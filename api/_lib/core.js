@@ -172,48 +172,167 @@ export async function featuredLists() {
 export const IN_LIST = (listParam, placeAlias) => `EXISTS (SELECT 1 FROM list_items m JOIN places mp ON mp.id = m.place_id
   WHERE m.list_id = ${listParam} AND (m.place_id = ${placeAlias}.id OR (lower(mp.name) = lower(${placeAlias}.name) AND mp.city = ${placeAlias}.city)))`;
 
-// Restaurant search on OpenStreetMap data (Photon by Komoot, no key). Returns places in the app's field names.
+// ---- Restaurant search by name ----------------------------------------------------------
+// Two sources, merged: Google Places (Text Search, only when GOOGLE_PLACES_KEY is set; best
+// coverage, gives a photo and the kind of restaurant) and OpenStreetMap through Photon (free,
+// no key, thinner in Lima). Results come back in the app's field names, plus `ref` (where the
+// result came from) and `photo` (a Google photo name the create action can turn into a thumbnail).
+
+// Guesses the app category from a place's name and its source types (Google types or OSM tags).
+const CAT_RULES = [
+  ["Nikkei", /nikkei|nikei/i, []],
+  ["Chifa", /\bchifa\b/i, ["chinese_restaurant", "dim_sum_restaurant"]],
+  ["Ceviche and seafood", /cevich|marisc|mariscos|seafood|pescad|\bfish\b|oyster|cangrejo/i, ["seafood_restaurant", "fish_and_chips_restaurant"]],
+  ["Pizza", /pizz/i, ["pizza_restaurant", "pizza_delivery"]],
+  ["Pasta and Italian", /trattoria|osteria|pasta|italian|italiano|ristorante/i, ["italian_restaurant"]],
+  ["Burgers and sandwiches", /burger|hamburgues|sandwich|s[aá]ngu?ch|sanguch|\bdeli\b/i, ["hamburger_restaurant", "sandwich_shop", "deli", "hot_dog_restaurant", "hot_dog_stand"]],
+  ["Grill and meats", /parrill|grill|brasa|anticuch|steak|asador|churrasc|bbq|barbecue|smokehouse|carne/i, ["steak_house", "barbecue_restaurant", "brazilian_restaurant", "argentinian_restaurant"]],
+  ["Brunch and breakfast", /brunch|breakfast|desayun/i, ["brunch_restaurant", "breakfast_restaurant", "diner"]],
+  ["Desserts", /helad|gelat|postre|dessert|churro|donut|dona|pasteler|patisser|chocolat|crepe|waffle/i, ["dessert_shop", "dessert_restaurant", "ice_cream_shop", "confectionery", "chocolate_shop", "donut_shop", "candy_store", "pastry", "ice_cream"]],
+  ["Coffee and bakery", /caf[eé](?![a-z])|coffee|cafeter|panader|bakery|boulanger|\btea\b/i, ["cafe", "coffee_shop", "bakery", "tea_house", "cat_cafe", "coffee", "tea"]],
+  ["Bars and drinks", /\bbar\b|\bpub\b|cocktail|c[oó]ctel|cervec|brewery|taberna|tavern|wine|vino/i, ["bar", "pub", "wine_bar", "cocktail_bar", "bar_and_grill", "brewpub", "beer_garden", "biergarten", "night_club", "lounge_bar", "sports_bar"]],
+  ["Asian", /sushi|ramen|izakaya|thai|wok|curry|dumpling|pho\b|korean|bao\b|japan|indian/i, ["japanese_restaurant", "sushi_restaurant", "ramen_restaurant", "thai_restaurant", "vietnamese_restaurant", "korean_restaurant", "asian_restaurant", "indian_restaurant", "indonesian_restaurant", "asian_fusion_restaurant", "japanese_izakaya_restaurant", "chinese_noodle_restaurant", "noodle_shop", "pakistani_restaurant"]],
+  ["Peruvian creole", /crioll|picanter|pollo a la brasa|polleri|huarique|norteñ|arequip/i, ["peruvian_restaurant"]],
+  ["Street food", /\bstreet\b|carretill|food ?truck|taco|empanad|kebab|shawarma|falafel/i, ["fast_food_restaurant", "food_court", "fast_food", "mexican_restaurant", "middle_eastern_restaurant", "kebab_shop", "food_stand"]],
+  ["Fine dining", /tasting|degustaci/i, ["fine_dining_restaurant"]]
+];
+export function guessCategory(name, types = []) {
+  const t = new Set(types);
+  for (const [cat, re] of CAT_RULES) if (re.test(name || "")) return cat;
+  for (const [cat, , ts] of CAT_RULES) if (ts.some(x => t.has(x))) return cat;
+  return "";
+}
+
+// City and area the app uses (Lima and London are single cities with districts as areas).
+function cityArea(cc, city, area, region) {
+  cc = String(cc || "").toUpperCase(); city = city || ""; area = area || "";
+  if (cc === "PE" && /lima|callao/i.test(region + " " + city)) { if (city && !/^lima$/i.test(city)) area = area || city; city = "Lima"; }
+  if (cc === "GB" && /london/i.test(region + " " + city)) { if (city && !/^london$/i.test(city)) area = area || city; city = "London"; }
+  return { city, area: area === city ? "" : area, country: cc === "PE" ? "Peru" : cc === "GB" ? "United Kingdom" : "" };
+}
+
 const FOOD = new Set(["restaurant", "cafe", "bar", "pub", "fast_food", "ice_cream", "food_court", "biergarten", "bakery", "pastry", "confectionery", "deli", "coffee", "tea", "chocolate", "wine", "beverages"]);
-const OSM_CAT = { cafe: "Coffee and bakery", bakery: "Coffee and bakery", pastry: "Desserts", confectionery: "Desserts", ice_cream: "Desserts", chocolate: "Desserts", coffee: "Coffee and bakery", tea: "Coffee and bakery", bar: "Bars and drinks", pub: "Bars and drinks", biergarten: "Bars and drinks", wine: "Bars and drinks" };
+// Photon only returns these tags, so pharmacies and shops do not crowd out restaurants.
+const PHOTON_TAGS = ["amenity:restaurant", "amenity:cafe", "amenity:bar", "amenity:pub", "amenity:fast_food", "amenity:ice_cream", "amenity:food_court", "amenity:biergarten", "shop:bakery", "shop:pastry", "shop:confectionery", "shop:deli", "shop:coffee", "shop:chocolate"];
 export function photonToPlace(f) {
   const p = (f && f.properties) || {}, c = (f && f.geometry && f.geometry.coordinates) || [];
   if (!p.name || !FOOD.has(p.osm_value) || typeof c[0] !== "number") return null;
-  const cc = String(p.countrycode || "").toUpperCase();
-  const region = [p.county, p.state].join(" ");
-  let city = p.city || p.locality || p.county || "", area = p.district || p.locality || "";
-  if (cc === "PE" && /lima|callao/i.test(region + " " + city)) { if (city && !/^lima$/i.test(city)) area = area || city; city = "Lima"; }
-  if (cc === "GB" && /london/i.test(region + " " + city)) { if (city && !/^london$/i.test(city)) area = area || city; city = "London"; }
+  const where = cityArea(p.countrycode, p.city || p.locality || p.county, p.district || p.locality, [p.county, p.state].join(" "));
   const street = [p.street, p.housenumber].filter(Boolean).join(" ");
+  const cuisine = String((p.extra && p.extra.cuisine) || "").split(";").filter(Boolean);
   return {
-    name: String(p.name).slice(0, 200), city, area: area === city ? "" : area,
-    country: cc === "PE" ? "Peru" : cc === "GB" ? "United Kingdom" : "",
-    address: [street, area || "", city].filter(Boolean).join(", "),
-    lat: +c[1].toFixed(6), lng: +c[0].toFixed(6), cat: OSM_CAT[p.osm_value] || "",
-    kind: p.osm_value, osm: p.osm_type && p.osm_id ? p.osm_type + p.osm_id : ""
+    name: String(p.name).slice(0, 200), ...where,
+    address: [street, where.area, where.city].filter(Boolean).join(", "),
+    lat: +c[1].toFixed(6), lng: +c[0].toFixed(6), cat: guessCategory(p.name, [p.osm_value, ...cuisine]),
+    kind: p.osm_value, ref: p.osm_type && p.osm_id ? "osm:" + p.osm_type + p.osm_id : ""
   };
 }
+
+const timed = async (url, opts = {}, ms = 6000) => {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+  try { return await fetch(url, { ...opts, signal: ctl.signal }); } finally { clearTimeout(t); }
+};
+
 export async function searchOsm(text, near) {
   const u = new URL(process.env.PHOTON_URL || "https://photon.komoot.io/api/");
   u.searchParams.set("q", text);
-  u.searchParams.set("limit", "15");
-  u.searchParams.append("osm_tag", "amenity");
-  u.searchParams.append("osm_tag", "shop");
-  if (near) { u.searchParams.set("lat", String(near[0])); u.searchParams.set("lon", String(near[1])); }
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
+  u.searchParams.set("limit", "20");
+  for (const t of PHOTON_TAGS) u.searchParams.append("osm_tag", t);
+  if (near) { u.searchParams.set("lat", String(near[0])); u.searchParams.set("lon", String(near[1])); u.searchParams.set("zoom", "12"); }
   try {
-    const r = await fetch(u, { signal: ctl.signal, headers: { "User-Agent": "por-comer/1.0 (restaurant list app)" } });
+    const r = await timed(u, { headers: { "User-Agent": "por-comer/1.0 (restaurant list app)" } });
     if (!r.ok) return [];
     const j = await r.json();
-    const out = [], seen = new Set();
-    for (const f of j.features || []) {
-      const p = photonToPlace(f);
-      if (!p) continue;
-      const k = p.osm || p.name + p.lat + p.lng;
-      if (seen.has(k)) continue;
-      seen.add(k); out.push(p);
-    }
-    return out.slice(0, 8);
+    return (j.features || []).map(photonToPlace).filter(Boolean);
   } catch (e) {
     return [];
-  } finally { clearTimeout(t); }
+  }
+}
+
+// Google Places Text Search (New). Only Pro fields are asked for (5,000 free calls a month);
+// rating, price and opening hours would make each call an Enterprise one.
+const G_FIELDS = ["places.id", "places.displayName", "places.formattedAddress", "places.location", "places.types",
+  "places.primaryType", "places.googleMapsUri", "places.addressComponents", "places.photos", "places.businessStatus"].join(",");
+const G_FOOD = /restaurant|cafe|coffee|bakery|bar|pub|food|meal_|dessert|ice_cream|confectionery|deli|sandwich|tea_house|brewery|winery|night_club|diner|bistro|steak|pizza|chocolate|donut|juice|snack|candy/;
+export function googleToPlace(g) {
+  const types = [g.primaryType, ...(g.types || [])].filter(Boolean);
+  const name = g.displayName && g.displayName.text;
+  if (!name || !g.location || !types.some(t => G_FOOD.test(t)) || g.businessStatus === "CLOSED_PERMANENTLY") return null;
+  const comp = t => ((g.addressComponents || []).find(c => (c.types || []).includes(t)) || {});
+  const cc = comp("country").shortText;
+  const where = cityArea(cc, comp("locality").longText || comp("postal_town").longText || comp("administrative_area_level_2").longText,
+    comp("sublocality_level_1").longText || comp("sublocality").longText || comp("neighborhood").longText,
+    [comp("administrative_area_level_1").longText, comp("administrative_area_level_2").longText].join(" "));
+  // In Lima, Google's locality is the district (Miraflores, Barranco...), which cityArea turns into the area.
+  const photo = g.photos && g.photos[0] && g.photos[0].name;
+  return {
+    name: String(name).slice(0, 200), ...where,
+    address: String(g.formattedAddress || "").slice(0, 500),
+    lat: +g.location.latitude.toFixed(6), lng: +g.location.longitude.toFixed(6),
+    cat: guessCategory(name, types), gmaps: /^https:\/\//.test(g.googleMapsUri || "") ? g.googleMapsUri : "",
+    kind: g.primaryType || "", ref: "g:" + g.id, photo: /^places\/[A-Za-z0-9_-]+\/photos\/[A-Za-z0-9_-]+$/.test(photo || "") ? photo : ""
+  };
+}
+
+const gCache = new Map(); // per instance, saves paid calls while someone is typing
+export async function searchGoogle(text, near) {
+  const key = process.env.GOOGLE_PLACES_KEY;
+  if (!key || text.length < 3) return [];
+  const ck = text.toLowerCase() + "|" + (near ? near.map(n => n.toFixed(2)).join(",") : "");
+  if (gCache.has(ck)) return gCache.get(ck);
+  const body = { textQuery: text, pageSize: 10, languageCode: "es" };
+  if (near) body.locationBias = { circle: { center: { latitude: near[0], longitude: near[1] }, radius: 30000 } };
+  try {
+    const r = await timed("https://places.googleapis.com/v1/places:searchText", {
+      method: "POST", body: JSON.stringify(body),
+      headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": G_FIELDS }
+    });
+    if (!r.ok) { console.error("google search", r.status); return []; }
+    const out = ((await r.json()).places || []).map(googleToPlace).filter(Boolean);
+    if (gCache.size > 500) gCache.clear();
+    gCache.set(ck, out);
+    return out;
+  } catch (e) {
+    return [];
+  }
+}
+
+// Turns a Google photo name from a search result into a stored thumbnail URL ("" when it can't).
+export async function googlePhotoThumb(photo, name) {
+  const key = process.env.GOOGLE_PLACES_KEY;
+  if (!key || !/^places\/[A-Za-z0-9_-]+\/photos\/[A-Za-z0-9_-]+$/.test(photo || "")) return "";
+  try {
+    const r = await timed(`https://places.googleapis.com/v1/${photo}/media?maxWidthPx=640&skipHttpRedirect=true&key=${encodeURIComponent(key)}`);
+    if (!r.ok) return "";
+    const uri = (await r.json()).photoUri;
+    return uri ? await storeThumb(uri, slug(name)) : "";
+  } catch (e) {
+    return "";
+  }
+}
+const slug = s => String(s || "place").normalize("NFD").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 40) || "place";
+
+const km = (a, b) => {
+  const r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLng = (b[1] - a[1]) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLng / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+};
+const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+// Both sources, Google first, OSM duplicates (same name within ~200 m) dropped, then places near
+// the map before far ones; within each group, names that start with the query first.
+export async function searchPlaces(text, near) {
+  const [g, o] = await Promise.all([searchGoogle(text, near), searchOsm(text, near)]);
+  const out = [...g];
+  for (const p of o) {
+    if (out.some(x => (x.ref && x.ref === p.ref) || (norm(x.name) === norm(p.name) && km([x.lat, x.lng], [p.lat, p.lng]) < 0.2))) continue;
+    out.push(p);
+  }
+  const qn = norm(text);
+  const score = (p, i) => {
+    const far = near && km(near, [p.lat, p.lng]) > 60 ? 1000 : 0;
+    const n = norm(p.name), starts = n === qn ? 0 : n.startsWith(qn) || n.includes(" " + qn) ? 1 : 2;
+    return far + starts * 100 + i;
+  };
+  return out.map((p, i) => [score(p, i), p]).sort((a, b) => a[0] - b[0]).map(x => x[1]).slice(0, 10);
 }
