@@ -3,12 +3,17 @@
 // k is the access link token; it decides the list, the role (edit/view), a city filter and the language.
 // Also: "list" returns `shared` (the featured lists everyone can see), "copy" saves an item of a shared
 // list into the caller's list, and "search" finds restaurants by name (shared lists + OpenStreetMap).
+import { MIGRATIONS } from "./_lib/schema.js";
 import { q, resolveLink, splitFields, toRow, ROW_SELECT, insertPlace, insertItem, findPlace, featuredLists, IN_LIST, searchPlaces, googlePhotoThumb } from "./_lib/core.js";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 // Rows of a shared list as other people see them: no private notes, plus whether the caller already has the place.
 const SHARED_SELECT = ROW_SELECT.replace(" FROM list_items", `, ${IN_LIST("$2", "p")} AS saved FROM list_items`);
-const sharedRow = r => ({ ...toRow(r), notes: "", saved: !!r.saved });
+const sharedRow = r => ({ ...toRow(r), notes: "", prio: "", saved: !!r.saved });
+
+// Columns added after launch, applied once per cold start (idempotent, cheap).
+let migrated = null;
+const migrate = () => (migrated ||= (async () => { for (const m of MIGRATIONS) await q(m); })().catch(e => { migrated = null; throw e; }));
 
 async function sharedLists(link) {
   const out = [];
@@ -36,6 +41,7 @@ export default async function handler(req, res) {
   try {
     const link = await resolveLink(b.k);
     if (!link) return denied(res);
+    await migrate();
 
     if (b.action === "list") {
       const rows = link.city

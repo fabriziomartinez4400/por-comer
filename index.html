@@ -53,6 +53,15 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 .pin.v{background:var(--go)}.pin.x{background:#8a8a8a}
 .pin.o{border-color:var(--offer);box-shadow:0 0 0 3px rgba(255,199,44,.5),0 2px 6px rgba(0,0,0,.35)}
 .pin.sel{outline:3px solid var(--ink);outline-offset:2px}
+.mk.pm{z-index:2}.mk.pm .pin{width:36px;height:36px}.mk.pm .ppin{width:54px;height:54px}
+.mk.pm::after{content:"🔥";position:absolute;left:-6px;top:-8px;font-size:16px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
+.mk.pn{opacity:.45}.mk.pn .pin{width:24px;height:24px}.mk.pn .ppin{width:34px;height:34px}
+.prios{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0 10px}
+.tier{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 4px}
+.tier button{height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-weight:600;font-size:15px;padding:0 6px}
+.tier button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grp{font:800 15px Archivo,sans-serif;padding:10px 2px 2px;list-style:none;color:var(--mut)}
+.km{color:var(--mut);font-size:13px;white-space:nowrap}
 .ppin{width:44px;height:44px;border-radius:50%;border:3px solid var(--red);background:#ddd center/cover no-repeat;box-shadow:0 2px 6px rgba(0,0,0,.35);position:relative}
 .ppin.v{border-color:var(--go)}.ppin.x{border-color:#8a8a8a}.ppin.o::after{content:"";position:absolute;right:-4px;top:-4px;width:14px;height:14px;border-radius:50%;background:var(--offer);border:2px solid #fff}
 .ppin.sel{outline:3px solid var(--ink);outline-offset:2px}
@@ -157,6 +166,7 @@ textarea.f{min-height:80px;resize:vertical}
       <input class="q" id="q" type="search" placeholder="Buscar lugar, @cuenta, plato">
     </div>
     <div class="alert" id="alert" role="status"></div>
+    <div class="prios" id="prios" aria-label="Prioridad"></div>
     <div class="cats" id="cats" aria-label="Categoría"></div>
     <p class="note" id="note"></p>
     <ul class="list" id="list"></ul>
@@ -190,14 +200,22 @@ const onShared=()=>TAB==="shared"&&!!sh();
 const R=()=>onShared()?sh().rows:rows;
 const canEdit=()=>ROLE!=="view"&&!onShared();
 function applyRole(){$("addBtn").hidden=ROLE==="view"}
-let F=Object.assign({city:"all",status:"want",offer:false,q:"",cat:"all"},store.get("pc.f",{}));F.q="";
+let F=Object.assign({city:"all",status:"want",offer:false,q:"",cat:"all",prio:"all"},store.get("pc.f",{}));F.q="";
+/* Tiers: each person's own priority for a place in their list ("" = not classified yet). */
+const PRIOS=[["must","🔥","Sí o sí","Must go"],["maybe","🤔","Tal vez","Maybe"],["nope","💤","No creo","Probably not"],["","🆕","Sin clasificar","Not ranked"]];
+const PRIO=Object.fromEntries(PRIOS.map(p=>[p[0],{ico:p[1],t:LANG==="en"?p[3]:p[2]}]));
+const PRANK={must:0,maybe:1,"":2,nope:3};
+let ME=store.get("pc.me",null); /* last known [lat,lng] of the phone, for distances */
+const kmTo=r=>{if(!ME||r.lat==null||r.lng==null)return null;const R=6371,d=x=>x*Math.PI/180,a=Math.sin(d(r.lat-ME[0])/2)**2+Math.cos(d(ME[0]))*Math.cos(d(r.lat))*Math.sin(d(r.lng-ME[1])/2)**2;return 2*R*Math.asin(Math.sqrt(a))};
+const kmTxt=k=>k==null?"":k<0.05?(LANG==="en"?"here":"aquí"):k<1?Math.round(k*1000/50)*50+" m":k<10?k.toFixed(1)+" km":Math.round(k)+" km";
+function setMe(p){ME=[+p.coords.latitude.toFixed(5),+p.coords.longitude.toFixed(5)];store.set("pc.me",ME)}
 
 function norm(r){
   const n=v=>typeof v==="number"&&isFinite(v)?v:(v===""||v==null?null:(isFinite(+v)?+v:null));
   return{id:r.id,url:r.url||"",name:r.name||"Sin nombre",status:r.status||"Want to go",country:r.country||"",city:r.city||"",area:r.area||"",address:r.address||"",
     lat:n(r.lat),lng:n(r.lng),gmaps:r.gmaps||"",cuisine:Array.isArray(r.cuisine)?r.cuisine:[],price:r.price||"",rec:r.rec||"",
     recUrl:r.recUrl||"",video:r.video||"",offer:r.offer||"",until:r.until||"",must:r.must||"",
-    rating:n(r.rating),cat:r.cat||"",thumb:/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$|^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\/[A-Za-z0-9._\/-]+$/.test(r.thumb||"")?r.thumb:"",visited:r.visited||"",review:r.review||"",notes:r.notes||"",added:r.added||""};
+    rating:n(r.rating),cat:r.cat||"",prio:PRANK[r.prio]!=null?r.prio:"",thumb:/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$|^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\/[A-Za-z0-9._\/-]+$/.test(r.thumb||"")?r.thumb:"",visited:r.visited||"",review:r.review||"",notes:r.notes||"",added:r.added||""};
 }
 const CATS=[["Ceviche and seafood","Ceviche y mariscos","#1f6fb2"],["Peruvian creole","Comida criolla","#c8102e"],["Nikkei","Nikkei","#d6457a"],["Chifa","Chifa","#e2711d"],["Grill and meats","Parrillas y carnes","#7a3e1d"],["Pasta and Italian","Pastas e italiana","#2a8a4a"],["Pizza","Pizza","#d99a00"],["Burgers and sandwiches","Hamburguesas y sánguches","#9c5a2b"],["Street food","Comida al paso","#5f6b73"],["Asian","Asiática","#7b4fb0"],["Brunch and breakfast","Brunch y desayunos","#c98a00"],["Coffee and bakery","Café y panadería","#6d4c3d"],["Desserts","Postres","#c2477f"],["Fine dining","Alta cocina","#3e3a8f"],["Bars and drinks","Bares y tragos","#176f7a"],["Other","Otros","#777"]];
 const CAT=Object.fromEntries(CATS.map(c=>[c[0],{es:LANG==="en"?c[0]:c[1],col:c[2]}]));
@@ -237,22 +255,25 @@ mapStyle().then(st=>map.setStyle(st)).catch(()=>toast(T("No se pudo cargar el ma
 const goTo=(lat,lng,z)=>map.jumpTo({center:[lng,lat],zoom:z});
 let markers=[];
 function clearPins(){markers.forEach(m=>m.remove());markers=[]}
-function addPin(r,html,anchor){const el=document.createElement("div");el.className="mk";el.innerHTML=html;el.title=r.name;
+function addPin(r,html,anchor){const el=document.createElement("div");el.className="mk"+(!onShared()&&r.status==="Want to go"?(r.prio==="must"?" pm":r.prio==="nope"?" pn":""):"");el.innerHTML=html;el.title=r.name;
   el.addEventListener("click",ev=>{ev.stopPropagation();open(r.id)});markers.push(new maplibregl.Marker({element:el,anchor}).setLngLat([r.lng,r.lat]).addTo(map))}
 map.on("click",e=>{if(!placing)return;const r=rows.find(x=>x.id===placing);placing=null;$("banner").style.display="none";if(r)save(r,{lat:+e.lngLat.lat.toFixed(6),lng:+e.lngLat.lng.toFixed(6)},{lat:e.lngLat.lat,lng:e.lngLat.lng},T("Ubicación guardada"));});
 $("locate").addEventListener("click",()=>{
   if(!navigator.geolocation){toast(T("Tu celular no comparte ubicación"));return}
-  navigator.geolocation.getCurrentPosition(p=>{const c=[p.coords.longitude,p.coords.latitude];
+  navigator.geolocation.getCurrentPosition(p=>{const c=[p.coords.longitude,p.coords.latitude];setMe(p);render(false);
     if(meMarker)meMarker.setLngLat(c);else{const el=document.createElement("div");el.className="me";meMarker=new maplibregl.Marker({element:el}).setLngLat(c).addTo(map)}
     map.jumpTo({center:c,zoom:15});},()=>toast(T("No pude ver tu ubicación. Revisa el permiso de ubicación.")),{enableHighAccuracy:true,timeout:10000});
 });
 
+/* Tiers apply to places still to visit in my own list. */
+const tiersOn=()=>!onShared()&&F.status==="want";
 function visible(){
   const q=F.q.toLowerCase();
   return R().filter(r=>(F.city==="all"||r.city===F.city)
    &&(F.status==="all"?true:F.status==="want"?r.status==="Want to go":r.status==="Visited")
    &&(!F.offer||offerLive(r))
    &&(F.cat==="all"||(r.cat||"")===F.cat)
+   &&(!tiersOn()||F.prio==="all"||r.prio===F.prio)
    &&(!q||[r.name,r.rec,r.area,r.must,r.notes,r.cuisine.join(" ")].join(" ").toLowerCase().includes(q)));
 }
 function renderTabs(){
@@ -273,7 +294,14 @@ function render(fit){
   if(F.cat!=="all"&&!cc[F.cat])F.cat="all";
   const order=[...CATS.map(c=>c[0]).filter(k=>cc[k]),...Object.keys(cc).filter(k=>k&&!CAT[k]),...(cc[""]?[""]:[])];
   $("cats").innerHTML=order.length>1?[`<button class="cat" type="button" data-k="all" aria-pressed="${F.cat==="all"}">${T("Todo")}</button>`,...order.map(k=>{const c=catOf({cat:k});return `<button class="cat" type="button" data-k="${esc(k)}" aria-pressed="${F.cat===k}"><i style="background:${esc(c.col)}"></i>${esc(c.es)} ${cc[k]}</button>`})].join(""):"";
+  const pc={};base.filter(r=>F.cat==="all"||(r.cat||"")===F.cat).forEach(r=>pc[r.prio]=(pc[r.prio]||0)+1);
+  if(F.prio!=="all"&&!pc[F.prio])F.prio="all";
+  $("prios").hidden=!tiersOn()||!rows.length;
+  $("prios").innerHTML=[`<button class="cat" type="button" data-p="all" aria-pressed="${F.prio==="all"}">${LANG==="en"?"All":"Todas"}</button>`,...PRIOS.filter(p=>pc[p[0]]).map(p=>`<button class="cat" type="button" data-p="${p[0]}" aria-pressed="${F.prio===p[0]}">${p[1]} ${esc(PRIO[p[0]].t)} ${pc[p[0]]}</button>`)].join("");
   const list=visible();
+  /* My list: grouped by tier (Sí o sí first); inside a tier, nearest first when the phone's location is known. */
+  const mineView=!onShared(),byTier=tiersOn();
+  if(mineView){list.forEach(r=>r.km=kmTo(r));if(ME)list.sort((a,b)=>(byTier?PRANK[a.prio]-PRANK[b.prio]:0)||(a.km==null)-(b.km==null)||a.km-b.km);else if(byTier)list.sort((a,b)=>PRANK[a.prio]-PRANK[b.prio])}
   clearPins();
   const pts=[];
   list.forEach(r=>{if(r.lat==null||r.lng==null)return;pts.push([r.lat,r.lng,r.city]);
@@ -282,9 +310,11 @@ function render(fit){
   const noLoc=list.filter(r=>r.lat==null||r.lng==null).length;
   $("note").className="note"+(noLoc?" warn":"");
   $("note").textContent=noLoc&&canEdit()?(LANG==="en"?`${noLoc} without a map location: open them and tap “Put on the map”.`:`${noLoc} sin ubicación en el mapa: ábrelos y toca “Poner en el mapa”.`):"";
-  $("list").innerHTML=list.length?list.map(r=>`<li><button class="item" type="button" data-id="${esc(r.id)}"><span class="th">${r.thumb?`<img src="${r.thumb}" alt="">`:`<span class="ph" style="background:${esc(catOf(r).col)}">${esc((r.name||"?").trim().charAt(0).toUpperCase())}</span>`}<span class="dot ${cls(r)}"></span></span><span><h3>${esc(r.name)}</h3><div class="meta">${esc(catOf(r).es)} · ${esc([r.area,CITY_ES[r.city]||r.city].filter(Boolean).join(", "))}${r.rec?" · "+esc(r.rec):""}</div>${r.offer?`<span class="tag ${offerLive(r)?"":"exp"}">${esc(r.offer)}</span>`:""}</span><span class="stars">${r.rating?esc(stars(r.rating)):(r.lat==null&&!onShared()?T("sin pin"):"")}${onShared()&&r.saved?`<br><span class="saved">✓ ${T("Guardado")}</span>`:""}</span></button></li>`).join("")
+  let grp=null;
+  const head=r=>{if(!byTier||F.prio!=="all"||r.prio===grp)return"";grp=r.prio;const n=list.filter(x=>x.prio===r.prio).length;return `<li class="grp">${PRIO[r.prio].ico} ${esc(PRIO[r.prio].t)} · ${n}</li>`};
+  $("list").innerHTML=list.length?list.map(r=>`${head(r)}<li><button class="item" type="button" data-id="${esc(r.id)}"><span class="th">${r.thumb?`<img src="${r.thumb}" alt="">`:`<span class="ph" style="background:${esc(catOf(r).col)}">${esc((r.name||"?").trim().charAt(0).toUpperCase())}</span>`}<span class="dot ${cls(r)}"></span></span><span><h3>${esc(r.name)}</h3><div class="meta">${esc(catOf(r).es)} · ${esc([r.area,CITY_ES[r.city]||r.city].filter(Boolean).join(", "))}${r.rec?" · "+esc(r.rec):""}</div>${r.offer?`<span class="tag ${offerLive(r)?"":"exp"}">${esc(r.offer)}</span>`:""}</span><span class="stars">${r.rating?esc(stars(r.rating)):(r.lat==null&&!onShared()?T("sin pin"):"")}${mineView&&r.km!=null?`<br><span class="km">${kmTxt(r.km)}</span>`:""}${onShared()&&r.saved?`<br><span class="saved">✓ ${T("Guardado")}</span>`:""}</span></button></li>`).join("")
     :`<li class="empty">${rows.length?T("Nada con estos filtros."):emptyText()}</li>`;
-  store.set("pc.f",{city:F.city,status:F.status,offer:F.offer,cat:F.cat});
+  store.set("pc.f",{city:F.city,status:F.status,offer:F.offer,cat:F.cat,prio:F.prio});
   if(fit){let c=CENTER[F.city];if(F.city==="all"&&pts.length){const n={};pts.forEach(p=>n[p[2]]=(n[p[2]]||0)+1);const top=Object.keys(n).sort((a,b)=>n[b]-n[a])[0];pts.splice(0,pts.length,...pts.filter(p=>p[2]===top));c=CENTER[top]}if(pts.length>1){const b=new maplibregl.LngLatBounds();pts.forEach(p=>b.extend([p[1],p[0]]));map.fitBounds(b,{padding:40,maxZoom:14,duration:0})}else if(pts.length===1)goTo(pts[0][0],pts[0][1],14);else if(c)goTo(c[0],c[1],c[2]);}
 }
 
@@ -303,6 +333,7 @@ function open(id){
   const dd=(k,v)=>v?`<dt>${k}</dt><dd>${v}</dd>`:"";
   $("sheet").innerHTML=`<div class="grab"></div><button class="x" type="button" data-act="close" aria-label="${T("Cerrar")}">×</button>
    ${r.thumb?`<img class="hero" src="${r.thumb}" alt="">`:""}<h2>${esc(r.name)}</h2><div class="meta">${esc([r.area,CITY_ES[r.city]||r.city,r.country].filter(Boolean).join(", "))}${r.price?" · "+esc(r.price):""}</div><span class="badge" style="background:${esc(catOf(r).col)}">${esc(catOf(r).es)}</span>
+   ${canEdit()&&r.status==="Want to go"?`<div class="tier" role="group" aria-label="${LANG==="en"?"Priority":"Prioridad"}">${PRIOS.filter(p=>p[0]).map(p=>`<button type="button" data-prio="${p[0]}" aria-pressed="${r.prio===p[0]}">${p[1]} ${esc(PRIO[p[0]].t)}</button>`).join("")}</div>`:r.prio&&r.status==="Want to go"?`<div class="meta">${PRIO[r.prio].ico} ${esc(PRIO[r.prio].t)}</div>`:""}
    ${r.offer?`<div class="offer">${offerLive(r)?T("Oferta: "):T("Oferta vencida: ")}${esc(r.offer)}${r.until?`<small>${LANG==="en"?"Valid until":"Válida hasta"} ${esc(r.until)}</small>`:""}</div>`:""}
    <div class="row"><a class="btn p" href="${esc(gUrl(r))}" target="_blank" rel="noopener">${T("Cómo llegar")}</a>${vid?`<a class="btn" href="${esc(vid)}" target="_blank" rel="noopener">${T("Ver el reel")}</a>`:""}${canEdit()?`<button class="btn" type="button" data-act="place">${r.lat==null||r.lng==null?T("Poner en el mapa"):T("Mover pin")}</button>`:""}</div>
    <dl>${dd(T("Recomendó"),r.rec?(ig?`<a href="${esc(ig)}" target="_blank" rel="noopener">${esc(r.rec)}</a>`:esc(r.rec)):"")}${dd(T("Pedir"),esc(r.must))}${dd(T("Cocina"),esc(r.cuisine.join(", ")))}${dd(T("Dirección"),esc(r.address))}${dd(T("Notas"),esc(r.notes))}${r.status==="Visited"?dd(T("Fui el"),esc(r.visited))+dd(T("Mi nota"),esc(stars(r.rating)))+dd(T("Reseña"),esc(r.review)):""}</dl>
@@ -344,6 +375,7 @@ $("sheet").addEventListener("click",e=>{
     if(b.dataset.act==="copy")copyShared(r,b);else{const m=rows.find(x=>x.name.toLowerCase()===r.name.toLowerCase()&&x.city===r.city);setTab("mine");if(m)open(m.id)}return}
   if(b.dataset.res!=null||b.dataset.manual!=null)return;
   const r=rows.find(x=>x.id===$("sheet").dataset.id);
+  if(b.dataset.prio!=null&&r){const v=r.prio===b.dataset.prio?"":b.dataset.prio;save(r,{prio:v},{prio:v},v?(LANG==="en"?"Saved as ":"Guardado en ")+PRIO[v].t:(LANG==="en"?"Priority removed":"Prioridad quitada"),b);return}
   if(b.dataset.n){$("sheet").dataset.rating=b.dataset.n;document.querySelectorAll("#rate button").forEach(x=>x.classList.toggle("on",+x.dataset.n<=+b.dataset.n));return}
   const a=b.dataset.act;if(a==="close")return close();if(!r)return;
   if(a==="place"){placing=r.id;$("sheet").classList.remove("on");$("banner").style.display="block";if(r.lat==null&&CENTER[r.city])goTo(CENTER[r.city][0],CENTER[r.city][1],13);return}
@@ -452,6 +484,7 @@ function startPlace(r){F.status="want";if(r.city&&CENTER[r.city]){F.city=r.city;
 /* controls */
 $("cities").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.id==="ofBtn")F.offer=!F.offer;else F.city=b.dataset.c;render(true)});
 $("cats").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;F.cat=b.dataset.k;render(true)});
+$("prios").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;F.prio=b.dataset.p;render(true)});
 $("seg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;F.status=b.dataset.s;render(true)});
 $("q").addEventListener("input",e=>{F.q=e.target.value;render(false)});
 $("list").addEventListener("click",e=>{const t=e.target.closest("[data-t]");if(t)return setTab(t.dataset.t);const b=e.target.closest(".item");if(b)open(b.dataset.id)});
@@ -485,6 +518,8 @@ if(LANG==="en"){
   document.querySelector("#gate p").textContent=T("Abre el enlace que te mandaron, o pega aquí la clave de acceso.");document.querySelector("#gateF button").textContent=T("Entrar");
 }
 applyRole();
+/* If location is already allowed, refresh distances quietly (never prompts). */
+if(navigator.permissions&&navigator.geolocation)navigator.permissions.query({name:"geolocation"}).then(s=>{if(s.state==="granted")navigator.geolocation.getCurrentPosition(p=>{setMe(p);render(false)},()=>{},{timeout:10000,maximumAge:300000})}).catch(()=>{});
 const cached=store.get("pc.rows",null);
 if(!KEY){$("gate").style.display="grid";render(true)}
 else{if(Array.isArray(cached)&&cached.length){rows=cached.map(norm);render(true);$("stats").textContent+=LANG==="en"?" · updating…":" · actualizando…"}else render(true);load.at=Date.now();load()}
