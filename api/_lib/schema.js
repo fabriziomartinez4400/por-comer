@@ -1,6 +1,11 @@
 // Postgres schema for multi-user Por comer. Every statement is idempotent, so
 // /api/admin/setup can run it again safely. Statements are separate strings
 // because the Neon HTTP driver runs one statement per query.
+// Columns added after the first setup. data.js also runs these once per cold start,
+// so a deploy works before anyone re-runs /api/admin/setup.
+export const MIGRATIONS = [
+  `ALTER TABLE list_items ADD COLUMN IF NOT EXISTS priority text CHECK (priority IN ('must','maybe','nope'))`
+];
 export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS users (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -46,6 +51,7 @@ export const SCHEMA = [
     list_id uuid NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
     place_id uuid NOT NULL REFERENCES places(id),
     status text NOT NULL DEFAULT 'Want to go' CHECK (status IN ('Want to go','Visited','Not interested')),
+    priority text CHECK (priority IN ('must','maybe','nope')),
     rating smallint CHECK (rating BETWEEN 1 AND 5),
     visited_on date,
     review text NOT NULL DEFAULT '',
@@ -62,6 +68,8 @@ export const SCHEMA = [
     legacy_notion_id text UNIQUE,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now())`,
+  // Added after launch: each list's own tier for a place (null = not classified yet).
+  ...MIGRATIONS,
   `CREATE INDEX IF NOT EXISTS list_items_list ON list_items (list_id, created_at DESC)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS list_items_source ON list_items (list_id, source_key) WHERE source_key IS NOT NULL`,
   // The ?k= value in a link. Only its SHA-256 is stored, so a database leak does not leak links.
