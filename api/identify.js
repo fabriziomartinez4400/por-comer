@@ -42,7 +42,7 @@ export default async function handler(req, res) {
     const list_id = home.length ? home[0].id : row[0].list_id;
     let link;
     if (wantLink) {
-      await q(`UPDATE access_links SET revoked_at = now() WHERE list_id = $1 AND user_id = $2 AND role = 'edit' AND revoked_at IS NULL`, [row[0].list_id, user_id]);
+      await q(`UPDATE access_links SET revoked_at = now() WHERE list_id = $1 AND user_id = $2 AND role = 'edit' AND label <> 'Session' AND revoked_at IS NULL`, [row[0].list_id, user_id]);
       const t = newToken();
       await q(`INSERT INTO access_links (token_hash, list_id, user_id, role, label) VALUES ($1, $2, $3, 'edit', 'Personal link')`, [hashToken(t), row[0].list_id, user_id]);
       link = SITE + "/?k=" + t;

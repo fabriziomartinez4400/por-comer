@@ -16,7 +16,17 @@ export const MIGRATIONS = [
     uses integer NOT NULL DEFAULT 0,
     created_at timestamptz NOT NULL DEFAULT now(),
     revoked_at timestamptz)`,
-  `CREATE INDEX IF NOT EXISTS list_members_user ON list_members (user_id)`
+  `CREATE INDEX IF NOT EXISTS list_members_user ON list_members (user_id)`,
+  // Sign in with a WhatsApp number: one row per code sent (hashed), at most 5 tries each.
+  `CREATE TABLE IF NOT EXISTS login_codes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    phone text NOT NULL,
+    code_hash text NOT NULL,
+    attempts integer NOT NULL DEFAULT 0,
+    expires_at timestamptz NOT NULL,
+    used_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE INDEX IF NOT EXISTS login_codes_phone ON login_codes (phone, created_at DESC)`
 ];
 export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS users (
