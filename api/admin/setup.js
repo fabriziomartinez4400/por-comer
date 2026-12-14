@@ -24,10 +24,23 @@ export default async function handler(req, res) {
   // ?diag=1 reports, for each expected variable, whether it is set, its length and the first
   // 8 hex chars of its SHA-256, so a mistyped value can be found without revealing it.
   if (req.query && req.query.diag === "1") {
-    const names = ["ADMIN_SECRET", "INGEST_SECRET", "LEGACY_EDIT_KEY", "LEGACY_VIEW_KEY", "LEGACY_LONDON_KEY", "DATABASE_URL", "BLOB_STORE_ID"];
+    const names = ["ADMIN_SECRET", "INGEST_SECRET", "LEGACY_EDIT_KEY", "LEGACY_VIEW_KEY", "LEGACY_LONDON_KEY", "DATABASE_URL", "BLOB_STORE_ID", "GOOGLE_PLACES_KEY"];
     const out = {};
     for (const n of names) { const v = process.env[n]; out[n] = v ? { len: v.length, sha8: hashToken(v).slice(0, 8) } : null; }
-    return res.status(200).json({ ok: true, env: out, vercel_env: process.env.VERCEL_ENV || "" });
+    // One tiny Google Places call, so a key that is set but refused (API not enabled, billing,
+    // restrictions) shows Google's reason. The key itself is never echoed.
+    let google = "no key";
+    if (process.env.GOOGLE_PLACES_KEY) {
+      try {
+        const r = await fetch("https://places.googleapis.com/v1/places:searchText", {
+          method: "POST", body: JSON.stringify({ textQuery: "Isolina Barranco", pageSize: 1 }),
+          headers: { "Content-Type": "application/json", "X-Goog-Api-Key": process.env.GOOGLE_PLACES_KEY, "X-Goog-FieldMask": "places.id" }
+        });
+        const j = await r.json().catch(() => ({}));
+        google = r.ok ? `ok (${(j.places || []).length} result)` : `${r.status} ${String((j.error && (j.error.status + ": " + j.error.message)) || "").slice(0, 300)}`;
+      } catch (e) { google = "fetch failed: " + (e && e.message); }
+    }
+    return res.status(200).json({ ok: true, env: out, google, vercel_env: process.env.VERCEL_ENV || "" });
   }
   const given = bearer(req) || String((req.query && req.query.s) || "");
   if (!secretOk(given, process.env.ADMIN_SECRET)) return res.status(401).json({ ok: false, error: "denied" });
