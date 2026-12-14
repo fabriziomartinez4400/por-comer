@@ -171,7 +171,49 @@ textarea.f{min-height:80px;resize:vertical}
 .prof{display:flex;gap:16px;align-items:center;margin:4px 0 8px}
 .btn.danger{color:var(--redk);border-color:currentColor}
 .mem{display:flex;align-items:center;gap:10px}
-@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 400px;height:calc(100vh - 118px)}#map{height:100%}.panel{overflow:auto}
+/* header filters (on the red header) */
+.hfilters{display:grid;gap:8px;margin-top:10px}
+.hfilters .q{background:#fff;color:#1a1a1a;border:0;height:42px;flex:none;width:100%}
+.hfilters .chips{padding-top:0}
+.dc{display:contents}.dc[hidden]{display:none}
+header .seg{flex:none;border-color:rgba(255,255,255,.55)}
+header .seg button{color:#fff;height:34px}
+header .seg button[aria-pressed=true]{background:#fff;color:var(--red)}
+header .cat{background:transparent;color:#fff;border-color:rgba(255,255,255,.55);height:34px}
+header .cat[aria-pressed=true]{background:#fff;color:var(--red);border-color:#fff}
+header .cat i{box-shadow:0 0 0 1.5px #fff}
+#fc2:not(:has(button)){display:none}
+.pview{display:none;padding:8px 10px calc(100px + env(safe-area-inset-bottom))}
+.pview h3{font:600 13px Figtree,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:18px 6px 6px}
+.pview ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.pview li{display:flex;align-items:center}
+.fab,.bnav{display:none}
+@media(max-width:899px){
+  header{position:fixed;inset:0 0 auto 0;z-index:900;padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:10px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+  header h1{font-size:22px}.stats{font-size:13px;margin-top:0}
+  #menuBtn,#addBtn,#tabs{display:none!important}
+  main{display:block;padding-top:var(--hh,190px)}
+  .panel{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+  body[data-v=map] .panel,body[data-v=map] .pview{display:none}
+  body[data-v=map] #map{position:fixed;left:0;right:0;top:var(--hh,190px);bottom:calc(62px + env(safe-area-inset-bottom));height:auto;min-height:0}
+  body[data-v=map] .locate{position:fixed;right:16px;bottom:calc(140px + env(safe-area-inset-bottom))}
+  body[data-v=list] .mapwrap,body[data-v=discover] .mapwrap,body[data-v=list] .pview,body[data-v=discover] .pview{display:none}
+  body[data-v=profile] .mapwrap,body[data-v=profile] .panel,body[data-v=profile] .hfilters{display:none}
+  body[data-v=profile] .pview{display:block}
+  .bnav{display:grid;grid-template-columns:repeat(var(--n,4),1fr);position:fixed;inset:auto 0 0 0;z-index:950;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  .bnav button{border:0;background:none;height:62px;display:grid;place-items:center;align-content:center;gap:2px;color:var(--mut);font-size:12px}
+  .bnav button span{font-size:22px;line-height:1;filter:grayscale(1);opacity:.7}
+  .bnav button b{font-weight:600}
+  .bnav button[aria-current=page]{color:var(--redk)}
+  .bnav button[aria-current=page] span{filter:none;opacity:1}
+  .bnav button[hidden]{display:none}
+  .fab{display:inline-flex;align-items:center;gap:6px;position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:940;height:56px;padding:0 20px 0 16px;border:0;border-radius:28px;background:var(--red);color:#fff;font-size:16px;box-shadow:0 6px 18px rgba(200,16,46,.4),0 2px 6px rgba(0,0,0,.25)}
+  .fab span{font-size:24px;line-height:1}
+  .fab[hidden],body[data-v=profile] .fab{display:none}
+  .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
+  .banner{position:fixed;top:calc(var(--hh,190px) + 12px)}
+}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 400px;height:calc(100vh - var(--hh,118px))}.pview{display:none}#map{height:100%}.panel{overflow:auto}
 .sheet{inset:0 0 0 auto;width:420px;max-height:none;border-radius:0;transform:translateX(105%)}.sheet.on{transform:none}.grab{display:none}.hero{border-radius:0}}
 @media(prefers-reduced-motion:reduce){.sheet,.drawer,.scrim{transition:none}}
 </style>
@@ -184,27 +226,33 @@ textarea.f{min-height:80px;resize:vertical}
     <button class="add" id="addBtn" type="button">+ Agregar</button>
   </div>
   <div class="tabs" id="tabs" hidden></div>
-  <div class="chips" id="cities" aria-label="Ciudad"></div>
+  <div class="hfilters" id="hf">
+    <input class="q" id="q" type="search" placeholder="Buscar lugar, @cuenta, plato">
+    <div class="chips"><div class="seg" id="seg">
+        <button type="button" data-s="want" aria-pressed="true">Por ir</button>
+        <button type="button" data-s="visited" aria-pressed="false">Visitados</button>
+        <button type="button" data-s="all" aria-pressed="false">Todos</button>
+      </div><div class="dc" id="cities" aria-label="Ciudad"></div></div>
+    <div class="chips" id="fc2"><div class="dc" id="prios" aria-label="Prioridad"></div><div class="dc" id="cats" aria-label="Categoría"></div></div>
+  </div>
 </header>
 <main>
   <div class="mapwrap"><div id="map" aria-label="Mapa de restaurantes"></div><div class="banner" id="banner">Toca el mapa donde está el restaurante</div><button class="locate" id="locate" type="button" aria-label="Mi ubicación">◎</button></div>
   <section class="panel">
     <div class="install" id="install"><p id="installTxt"></p><button class="btn p" type="button" id="installBtn" hidden>Instalar</button><button class="btn" type="button" id="installX" aria-label="Ocultar">×</button></div>
-    <div class="tools">
-      <div class="seg" id="seg">
-        <button type="button" data-s="want" aria-pressed="true">Por ir</button>
-        <button type="button" data-s="visited" aria-pressed="false">Visitados</button>
-        <button type="button" data-s="all" aria-pressed="false">Todos</button>
-      </div>
-      <input class="q" id="q" type="search" placeholder="Buscar lugar, @cuenta, plato">
-    </div>
     <div class="alert" id="alert" role="status"></div>
-    <div class="prios" id="prios" aria-label="Prioridad"></div>
-    <div class="cats" id="cats" aria-label="Categoría"></div>
     <p class="note" id="note"></p>
     <ul class="list" id="list"></ul>
   </section>
+  <section class="pview" id="pview" aria-label="Perfil"></section>
 </main>
+<button class="fab" id="fab" type="button" aria-label="Agregar restaurante"><span aria-hidden="true">＋</span> <b id="fabT">Agregar</b></button>
+<nav class="bnav" id="bnav" aria-label="Secciones">
+  <button type="button" data-v="map"><span aria-hidden="true">🗺️</span><b>Mapa</b></button>
+  <button type="button" data-v="list"><span aria-hidden="true">📋</span><b>Lista</b></button>
+  <button type="button" data-v="discover"><span aria-hidden="true">✨</span><b>Descubrir</b></button>
+  <button type="button" data-v="profile"><span aria-hidden="true">👤</span><b>Perfil</b></button>
+</nav>
 <aside class="sheet" id="sheet" aria-live="polite"></aside>
 <div class="scrim" id="scrim"></div>
 <nav class="drawer" id="drawer" aria-label="Menú" aria-hidden="true"></nav>
@@ -325,7 +373,7 @@ function renderTabs(){
   $("tabs").innerHTML=`<button class="tab" type="button" data-t="mine" aria-pressed="${!onShared()}">${esc(LISTS?listName():T("Mi lista"))} (${rows.length})</button><button class="tab" type="button" data-t="shared" aria-pressed="${onShared()}">${esc(LANG==="en"?s.owner+"'s list":"Lista de "+s.owner)} (${s.rows.length})</button>`;
 }
 function render(fit){
-  renderTabs();
+  renderTabs();paintView();
   const rows=R();
   const want=rows.filter(r=>r.status==="Want to go"),vis=rows.filter(r=>r.status==="Visited"),of=want.filter(offerLive);
   $("stats").textContent=onShared()?(LANG==="en"?`${sh().owner}'s places · ${rows.filter(r=>r.saved).length} saved in yours`:`Los lugares de ${sh().owner} · ${rows.filter(r=>r.saved).length} guardados en tu lista`):rows.length?(LANG==="en"?`${want.length} to visit · ${of.length} with offers · ${vis.length} visited`:`${want.length} por ir · ${of.length} con oferta · ${vis.length} visitados`):T("Tu lista está vacía");
@@ -368,7 +416,32 @@ function emptyText(){
   if(s&&!onShared())return esc(LANG==="en"?`Your list is empty. Look at ${s.owner}'s list and save the places you like, search for a restaurant with + Add, or send a food reel to Por comer on WhatsApp.`:`Tu lista está vacía. Mira la lista de ${s.owner} y guarda los que te gusten, busca un restaurante con + Agregar, o manda un reel de comida a Por comer por WhatsApp.`)+`<div class="row" style="justify-content:center"><button class="btn p" type="button" data-t="shared">${esc(LANG==="en"?"See "+s.owner+"'s list":"Ver la lista de "+s.owner)}</button></div>`;
   return T("Aún no hay restaurantes. Mándale un reel a Por comer por WhatsApp o toca + Agregar.");
 }
-function setTab(t){TAB=t==="shared"&&sh()?"shared":"mine";store.set("pc.tab",TAB);sel=null;$("sheet").classList.remove("on");applyRole();render(true)}
+function setTab(t){TAB=t==="shared"&&sh()?"shared":"mine";store.set("pc.tab",TAB);sel=null;$("sheet").classList.remove("on");applyRole();
+  if(TAB==="shared"&&VIEW!=="discover"&&VIEW!=="map")VIEW="discover";if(TAB==="mine"&&VIEW==="discover")VIEW="list";paintView();render(true)}
+/* Phone layout: bottom tabs pick the screen (map, list, discover = the featured list, profile and lists). */
+let VIEW=store.get("pc.view","map");
+function paintView(){
+  if(VIEW==="discover"&&!sh())VIEW="list";if(VIEW==="profile"&&!LISTS)VIEW="map";
+  document.body.dataset.v=VIEW;store.set("pc.view",VIEW);
+  const has={discover:!!sh(),profile:!!LISTS};let n=0;
+  document.querySelectorAll("#bnav button").forEach(b=>{const v=b.dataset.v;b.hidden=v in has&&!has[v];if(!b.hidden)n++;
+    if(b.dataset.v===VIEW)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
+  $("bnav").style.setProperty("--n",n);
+  $("fab").hidden=ROLE==="view";
+  fitHeader();
+}
+function setView(v){
+  const was=VIEW;VIEW=v;
+  if(v==="discover"&&TAB!=="shared"){TAB="shared";store.set("pc.tab",TAB)}
+  else if((v==="list"||v==="profile")&&TAB==="shared"){TAB="mine";store.set("pc.tab",TAB)}
+  $("sheet").classList.remove("on");sel=null;applyRole();paintView();render(was==="profile"||v==="map");
+  if(v==="map")requestAnimationFrame(()=>map.resize());
+  window.scrollTo(0,0);
+}
+function fitHeader(){const h=document.querySelector("header").offsetHeight;document.documentElement.style.setProperty("--hh",h+"px");if(VIEW==="map")map.resize()}
+new ResizeObserver(fitHeader).observe(document.querySelector("header"));
+$("bnav").addEventListener("click",e=>{const b=e.target.closest("button");if(b)setView(b.dataset.v)});
+$("fab").addEventListener("click",()=>openSearch(""));
 
 /* sheet */
 function open(id){
@@ -559,7 +632,7 @@ function renderMenu(){
   const cur=onShared()?null:(curList()||{}).id;
   const item=l=>`<li><button class="dl" type="button" data-l="${esc(l.id)}" aria-current="${l.id===cur}">${av(l.name,"sq")}<span><b>${esc(l.name)}</b><small>${nPlaces(l.n)} · ${esc(roleTxt(l))}</small></span></button><button class="dm" type="button" data-lm="${esc(l.id)}" aria-label="${L("Opciones de ","Options for ")}${esc(l.name)}">⋯</button></li>`;
   const mine=LISTS.filter(l=>l.role==="owner"),shared=LISTS.filter(l=>l.role!=="owner"),s=sh();
-  $("drawer").innerHTML=`<button class="dprof" type="button" data-d="profile">${av(p.name||"?","lg")}<span><b>${esc(p.name||L("Tu perfil","Your profile"))}</b><small>${L("Ver perfil","View profile")}</small></span></button>
+  $("drawer").innerHTML=$("pview").innerHTML=`<button class="dprof" type="button" data-d="profile">${av(p.name||"?","lg")}<span><b>${esc(p.name||L("Tu perfil","Your profile"))}</b><small>${L("Ver perfil","View profile")}</small></span></button>
    <h3>${L("Tus listas","Your lists")}</h3><ul>${mine.map(item).join("")}</ul>
    <button class="dnew" type="button" data-d="new"><span class="av sq plus">+</span>${L("Crear lista","New list")}</button>
    ${shared.length?`<h3>${L("Compartidas contigo","Shared with you")}</h3><ul>${shared.map(item).join("")}</ul>`:""}
@@ -580,13 +653,15 @@ function switchList(id){
 async function refreshLists(){try{const j=await call("me");PROFILE=j.profile;store.set("pc.profile",PROFILE);setLists(j.lists);renderTabs()}catch(e){}}
 $("menuBtn").addEventListener("click",()=>menu(true));
 $("scrim").addEventListener("click",()=>menu(false));
-$("drawer").addEventListener("click",e=>{
+function menuClick(e){
   const b=e.target.closest("button");if(!b)return;
-  if(b.dataset.l)return switchList(b.dataset.l);
+  if(b.dataset.l){if(VIEW==="profile")setView("list");return switchList(b.dataset.l)}
   if(b.dataset.lm){menu(false);return listSheet(b.dataset.lm)}
   const d=b.dataset.d;menu(false);
   if(d==="profile")profileSheet();else if(d==="new")newListSheet();else if(d==="shared")setTab("shared");
-});
+}
+$("drawer").addEventListener("click",menuClick);
+$("pview").addEventListener("click",menuClick);
 /* swipe: from the left edge to open, to the left to close */
 {let sx=null,sy=0,from="";
 document.addEventListener("touchstart",e=>{const t=e.touches[0];const on=$("drawer").classList.contains("on");
@@ -773,7 +848,8 @@ if(LANG==="en"){
   $("q").placeholder=T("Buscar lugar, @cuenta, plato");$("gateK").placeholder=T("Clave de acceso");
   document.querySelector("#gateF button").textContent=T("Entrar");
 }
-applyRole();lgUi();$("lgOld").textContent=L("Tengo un link de acceso","I have an access link");$("lgC").setAttribute("aria-label",L("País","Country"));
+applyRole();lgUi();
+if(LANG==="en"){[["map","Map"],["list","List"],["discover","Discover"],["profile","Profile"]].forEach(([v,t])=>document.querySelector(`#bnav [data-v=${v}] b`).textContent=t);$("fabT").textContent="Add";$("fab").setAttribute("aria-label","Add restaurant")}$("lgOld").textContent=L("Tengo un link de acceso","I have an access link");$("lgC").setAttribute("aria-label",L("País","Country"));
 /* If location is already allowed, refresh distances quietly (never prompts). */
 if(navigator.permissions&&navigator.geolocation)navigator.permissions.query({name:"geolocation"}).then(s=>{if(s.state==="granted")navigator.geolocation.getCurrentPosition(p=>{setMe(p);render(false)},()=>{},{timeout:10000,maximumAge:300000})}).catch(()=>{});
 const cached=store.get("pc.rows",null);
