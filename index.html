@@ -171,18 +171,34 @@ textarea.f{min-height:80px;resize:vertical}
 .prof{display:flex;gap:16px;align-items:center;margin:4px 0 8px}
 .btn.danger{color:var(--redk);border-color:currentColor}
 .mem{display:flex;align-items:center;gap:10px}
-/* header filters (on the red header) */
+/* line icons */
+.ic{display:inline-grid;place-items:center;line-height:0}
+.locate svg{width:24px;height:24px}
+/* header: search + Filtros button, compact status, filters in a drop-down panel */
 .hfilters{display:grid;gap:8px;margin-top:10px}
-.hfilters .q{background:#fff;color:#1a1a1a;border:0;height:42px;flex:none;width:100%}
-.hfilters .chips{padding-top:0}
-.dc{display:contents}.dc[hidden]{display:none}
-header .seg{flex:none;border-color:rgba(255,255,255,.55)}
-header .seg button{color:#fff;height:34px}
+.srow{display:flex;gap:8px}
+.sbox{flex:1;display:flex;align-items:center;gap:8px;background:#fff;color:#6b6b6b;border-radius:12px;padding:0 10px;height:42px;margin:0}
+.sbox svg{width:20px;height:20px}
+.sbox .q{border:0;padding:0;height:40px;background:transparent;color:#1a1a1a;flex:1;width:100%;outline:none}
+.fbtn{flex:none;display:inline-flex;align-items:center;gap:6px;height:42px;padding:0 12px;border-radius:12px;border:1.5px solid rgba(255,255,255,.6);background:transparent;color:#fff;font-weight:600;font-size:14px}
+.fbtn svg{width:20px;height:20px}
+.fbtn[aria-expanded=true]{background:#fff;color:var(--red);border-color:#fff}
+.fbtn i{font-style:normal;min-width:20px;height:20px;border-radius:10px;background:#fff;color:var(--red);font-size:12px;display:grid;place-items:center;padding:0 5px}
+.fbtn i[hidden]{display:none}
+body.fopen .fab{display:none!important}
+.fbtn[aria-expanded=true] i{background:var(--red);color:#fff}
+header .seg{width:max-content;border-color:rgba(255,255,255,.5)}
+header .seg button{color:#fff;height:32px;font-size:13px;padding:0 12px}
 header .seg button[aria-pressed=true]{background:#fff;color:var(--red)}
-header .cat{background:transparent;color:#fff;border-color:rgba(255,255,255,.55);height:34px}
-header .cat[aria-pressed=true]{background:#fff;color:var(--red);border-color:#fff}
-header .cat i{box-shadow:0 0 0 1.5px #fff}
-#fc2:not(:has(button)){display:none}
+.fpanel{background:var(--bg);color:var(--ink);border-radius:16px;margin-top:10px;padding:6px 14px 4px;max-height:calc(100vh - 260px);overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.fpanel[hidden]{display:none}
+.fpanel h4{font:600 12px Figtree,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:12px 0 8px}
+.fpanel h4[hidden],.fwrap[hidden]{display:none}
+.fwrap{display:flex;flex-wrap:wrap;gap:6px}
+.fpanel .cat,.fpanel .chip{height:32px;font-size:13px;padding:0 11px}
+.fpanel .chip{border:1.5px solid var(--line);color:var(--ink);background:var(--bg)}
+.fpanel .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.fpanel .chip.of[aria-pressed=true]{background:var(--offer);color:#3a2a00;border-color:var(--offer)}
 .pview{display:none;padding:8px 10px calc(100px + env(safe-area-inset-bottom))}
 .pview h3{font:600 13px Figtree,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:18px 6px 6px}
 .pview ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
@@ -202,13 +218,13 @@ header .cat i{box-shadow:0 0 0 1.5px #fff}
   body[data-v=profile] .pview{display:block}
   .bnav{display:grid;grid-template-columns:repeat(var(--n,4),1fr);position:fixed;inset:auto 0 0 0;z-index:950;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
   .bnav button{border:0;background:none;height:62px;display:grid;place-items:center;align-content:center;gap:2px;color:var(--mut);font-size:12px}
-  .bnav button span{font-size:22px;line-height:1;filter:grayscale(1);opacity:.7}
+  .bnav button .ic svg{width:24px;height:24px}
   .bnav button b{font-weight:600}
   .bnav button[aria-current=page]{color:var(--redk)}
-  .bnav button[aria-current=page] span{filter:none;opacity:1}
+  .bnav button[aria-current=page] .ic svg{stroke-width:2.3}
   .bnav button[hidden]{display:none}
   .fab{display:inline-flex;align-items:center;gap:6px;position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:940;height:56px;padding:0 20px 0 16px;border:0;border-radius:28px;background:var(--red);color:#fff;font-size:16px;box-shadow:0 6px 18px rgba(200,16,46,.4),0 2px 6px rgba(0,0,0,.25)}
-  .fab span{font-size:24px;line-height:1}
+  .fab .ic svg{width:22px;height:22px}
   .fab[hidden],body[data-v=profile] .fab{display:none}
   .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
   .banner{position:fixed;top:calc(var(--hh,190px) + 12px)}
@@ -227,17 +243,23 @@ header .cat i{box-shadow:0 0 0 1.5px #fff}
   </div>
   <div class="tabs" id="tabs" hidden></div>
   <div class="hfilters" id="hf">
-    <input class="q" id="q" type="search" placeholder="Buscar lugar, @cuenta, plato">
-    <div class="chips"><div class="seg" id="seg">
+    <div class="srow"><label class="sbox"><span class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></span><input class="q" id="q" type="search" placeholder="Buscar lugar, @cuenta, plato"></label>
+      <button class="fbtn" id="fbtn" type="button" aria-expanded="false" aria-controls="fpanel"><span class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></span><b id="fbtnT">Filtros</b><i id="fcount" hidden></i></button></div>
+    <div class="seg" id="seg">
         <button type="button" data-s="want" aria-pressed="true">Por ir</button>
         <button type="button" data-s="visited" aria-pressed="false">Visitados</button>
         <button type="button" data-s="all" aria-pressed="false">Todos</button>
-      </div><div class="dc" id="cities" aria-label="Ciudad"></div></div>
-    <div class="chips" id="fc2"><div class="dc" id="prios" aria-label="Prioridad"></div><div class="dc" id="cats" aria-label="Categoría"></div></div>
+    </div>
+  </div>
+  <div class="fpanel" id="fpanel" hidden>
+    <h4 id="fhCity">Ciudad</h4><div class="fwrap" id="cities" aria-label="Ciudad"></div>
+    <h4 id="fhPrio">Prioridad</h4><div class="fwrap" id="prios" aria-label="Prioridad"></div>
+    <h4 id="fhCat">Categoría</h4><div class="fwrap" id="cats" aria-label="Categoría"></div>
+    <div class="row"><button class="btn" type="button" id="fclear">Limpiar</button><button class="btn p" type="button" id="fdone">Ver resultados</button></div>
   </div>
 </header>
 <main>
-  <div class="mapwrap"><div id="map" aria-label="Mapa de restaurantes"></div><div class="banner" id="banner">Toca el mapa donde está el restaurante</div><button class="locate" id="locate" type="button" aria-label="Mi ubicación">◎</button></div>
+  <div class="mapwrap"><div id="map" aria-label="Mapa de restaurantes"></div><div class="banner" id="banner">Toca el mapa donde está el restaurante</div><button class="locate" id="locate" type="button" aria-label="Mi ubicación"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/><circle cx="12" cy="12" r="7.5"/></svg></button></div>
   <section class="panel">
     <div class="install" id="install"><p id="installTxt"></p><button class="btn p" type="button" id="installBtn" hidden>Instalar</button><button class="btn" type="button" id="installX" aria-label="Ocultar">×</button></div>
     <div class="alert" id="alert" role="status"></div>
@@ -246,12 +268,12 @@ header .cat i{box-shadow:0 0 0 1.5px #fff}
   </section>
   <section class="pview" id="pview" aria-label="Perfil"></section>
 </main>
-<button class="fab" id="fab" type="button" aria-label="Agregar restaurante"><span aria-hidden="true">＋</span> <b id="fabT">Agregar</b></button>
+<button class="fab" id="fab" type="button" aria-label="Agregar restaurante"><span class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><b id="fabT">Agregar</b></button>
 <nav class="bnav" id="bnav" aria-label="Secciones">
-  <button type="button" data-v="map"><span aria-hidden="true">🗺️</span><b>Mapa</b></button>
-  <button type="button" data-v="list"><span aria-hidden="true">📋</span><b>Lista</b></button>
-  <button type="button" data-v="discover"><span aria-hidden="true">✨</span><b>Descubrir</b></button>
-  <button type="button" data-v="profile"><span aria-hidden="true">👤</span><b>Perfil</b></button>
+  <button type="button" data-v="map"><span class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4z"/><path d="M9 4v14M15 6v14"/></svg></span><b>Mapa</b></button>
+  <button type="button" data-v="list"><span class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg></span><b>Lista</b></button>
+  <button type="button" data-v="discover"><span class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2z"/></svg></span><b>Descubrir</b></button>
+  <button type="button" data-v="profile"><span class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5"/></svg></span><b>Perfil</b></button>
 </nav>
 <aside class="sheet" id="sheet" aria-live="polite"></aside>
 <div class="scrim" id="scrim"></div>
@@ -406,6 +428,7 @@ function render(fit){
   const head=r=>{if(!byTier||F.prio!=="all"||r.prio===grp)return"";grp=r.prio;const n=list.filter(x=>x.prio===r.prio).length;return `<li class="grp">${PRIO[r.prio].ico} ${esc(PRIO[r.prio].t)} · ${n}</li>`};
   $("list").innerHTML=list.length?list.map(r=>`${head(r)}<li><button class="item" type="button" data-id="${esc(r.id)}"><span class="th">${r.thumb?`<img src="${r.thumb}" alt="">`:`<span class="ph" style="background:${esc(catOf(r).col)}">${esc((r.name||"?").trim().charAt(0).toUpperCase())}</span>`}<span class="dot ${cls(r)}"></span></span><span><h3>${esc(r.name)}</h3><div class="meta">${esc(catOf(r).es)} · ${esc([r.area,CITY_ES[r.city]||r.city].filter(Boolean).join(", "))}${r.rec?" · "+esc(r.rec):""}</div>${r.offer?`<span class="tag ${offerLive(r)?"":"exp"}">${esc(r.offer)}</span>`:""}</span><span class="stars">${r.rating?esc(stars(r.rating)):(r.lat==null&&!onShared()?T("sin pin"):"")}${mineView&&r.km!=null?`<br><span class="km">${kmTxt(r.km)}</span>`:""}${onShared()&&r.saved?`<br><span class="saved">✓ ${T("Guardado")}</span>`:""}</span></button></li>`).join("")
     :`<li class="empty">${rows.length?T("Nada con estos filtros."):emptyText()}</li>`;
+  fpaint();
   store.set("pc.f",{city:F.city,status:F.status,offer:F.offer,cat:F.cat,prio:F.prio});
   if(fit){let c=CENTER[F.city];if(F.city==="all"&&pts.length){const n={};pts.forEach(p=>n[p[2]]=(n[p[2]]||0)+1);const top=Object.keys(n).sort((a,b)=>n[b]-n[a])[0];pts.splice(0,pts.length,...pts.filter(p=>p[2]===top));c=CENTER[top]}if(pts.length>1){const b=new maplibregl.LngLatBounds();pts.forEach(p=>b.extend([p[1],p[0]]));map.fitBounds(b,{padding:40,maxZoom:14,duration:0})}else if(pts.length===1)goTo(pts[0][0],pts[0][1],14);else if(c)goTo(c[0],c[1],c[2]);}
 }
@@ -418,6 +441,16 @@ function emptyText(){
 }
 function setTab(t){TAB=t==="shared"&&sh()?"shared":"mine";store.set("pc.tab",TAB);sel=null;$("sheet").classList.remove("on");applyRole();
   if(TAB==="shared"&&VIEW!=="discover"&&VIEW!=="map")VIEW="discover";if(TAB==="mine"&&VIEW==="discover")VIEW="list";paintView();render(true)}
+/* Filters drop-down: city, offer, tier and category live in a panel under the search box. */
+function fpaint(){
+  const n=(F.city!=="all")+(F.offer?1:0)+(F.cat!=="all")+(F.prio!=="all");
+  $("fcount").hidden=!n;$("fcount").textContent=n;
+  $("fhPrio").hidden=$("prios").hidden;$("fhCat").hidden=$("cats").hidden=!$("cats").innerHTML;
+}
+function fopen(on){$("fpanel").hidden=!on;document.body.classList.toggle("fopen",on);$("fbtn").setAttribute("aria-expanded",String(on));fitHeader()}
+$("fbtn").addEventListener("click",()=>fopen($("fpanel").hidden));
+$("fdone").addEventListener("click",()=>fopen(false));
+$("fclear").addEventListener("click",()=>{F.city="all";F.offer=false;F.cat="all";F.prio="all";render(true)});
 /* Phone layout: bottom tabs pick the screen (map, list, discover = the featured list, profile and lists). */
 let VIEW=store.get("pc.view","map");
 function paintView(){
@@ -849,6 +882,7 @@ if(LANG==="en"){
   document.querySelector("#gateF button").textContent=T("Entrar");
 }
 applyRole();lgUi();
+if(LANG==="en"){[["fbtnT","Filters"],["fhCity","City"],["fhPrio","Priority"],["fhCat","Category"],["fclear","Clear"],["fdone","Show results"]].forEach(([id,t])=>$(id).textContent=t)}
 if(LANG==="en"){[["map","Map"],["list","List"],["discover","Discover"],["profile","Profile"]].forEach(([v,t])=>document.querySelector(`#bnav [data-v=${v}] b`).textContent=t);$("fabT").textContent="Add";$("fab").setAttribute("aria-label","Add restaurant")}$("lgOld").textContent=L("Tengo un link de acceso","I have an access link");$("lgC").setAttribute("aria-label",L("País","Country"));
 /* If location is already allowed, refresh distances quietly (never prompts). */
 if(navigator.permissions&&navigator.geolocation)navigator.permissions.query({name:"geolocation"}).then(s=>{if(s.state==="granted")navigator.geolocation.getCurrentPosition(p=>{setMe(p);render(false)},()=>{},{timeout:10000,maximumAge:300000})}).catch(()=>{});
