@@ -139,6 +139,9 @@ textarea.f{min-height:80px;resize:vertical}
 .gate h1{margin-bottom:8px}.gate p{margin:0 0 16px;opacity:.92}
 .gate .f{background:#fff;color:#1a1a1a;border:0}
 .gate .btn{margin-top:10px;background:#fff;color:var(--red);border:0}
+.gate .lgrow{display:flex;gap:8px}.gate .lgrow select{flex:0 0 112px}.gate .lgrow input{flex:1;min-width:0}
+.gate #lgName,.gate #lgK{margin-top:10px;width:100%}.gate #lgK{font-size:22px;letter-spacing:6px;text-align:center}
+.gate .lgerr{min-height:1.2em;margin:10px 0 0;font-weight:600}.gate .lgold{margin-top:22px;opacity:.85}.gate .lgold summary{cursor:pointer}
 /* menu (profile and lists) */
 .menu{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,.75);padding:0;background:none;display:grid;place-items:center}
 .menu[hidden]{display:none}
@@ -207,8 +210,14 @@ textarea.f{min-height:80px;resize:vertical}
 <nav class="drawer" id="drawer" aria-label="Menú" aria-hidden="true"></nav>
 <div class="gate" id="join"></div>
 <div class="toast" id="toast" role="status"></div>
-<div class="gate" id="gate"><div><h1>Por comer</h1><p>Abre el enlace que te mandaron, o pega aquí la clave de acceso.</p>
-<form id="gateF"><input class="f" id="gateK" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Clave de acceso"><button class="btn" type="submit">Entrar</button></form></div></div>
+<div class="gate" id="gate"><div><h1>Por comer</h1><p id="lgP">Entra con tu número de WhatsApp. Te mandamos un código.</p>
+<form id="lgF"><div class="lgrow"><select class="f" id="lgC" aria-label="País"><option value="+51">🇵🇪 +51</option><option value="+44">🇬🇧 +44</option><option value="+">🌍 +</option></select><input class="f" id="lgN" type="tel" inputmode="tel" autocomplete="tel-national" required placeholder="987 654 321"></div>
+<input class="f" id="lgName" maxlength="40" autocomplete="given-name" hidden>
+<input class="f" id="lgK" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" hidden placeholder="123456">
+<button class="btn" type="submit" id="lgB">Mandarme el código</button><p class="lgerr" id="lgE" role="alert"></p></form>
+<button class="link" type="button" id="lgBack" hidden style="color:#fff">Cambiar número</button>
+<details class="lgold"><summary id="lgOld">Tengo un link de acceso</summary>
+<form id="gateF"><input class="f" id="gateK" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Clave de acceso"><button class="btn" type="submit">Entrar</button></form></details></div></div>
 <script src="/maplibre-gl.js"></script>
 <script>
 {
@@ -606,8 +615,9 @@ function profileSheet(){
   sheet(`<div class="prof">${av(p.name||"?","xl")}<div><h2>${esc(p.name||L("Tu perfil","Your profile"))}</h2><div class="meta">${LISTS.length} ${L(LISTS.length===1?"lista":"listas",LISTS.length===1?"list":"lists")} · ${p.want||0} ${L("por ir","to visit")} · ${p.visited||0} ${L("visitados","visited")}</div></div></div>
    <form id="pfF"><label for="pfN">${L("Tu nombre (lo ven tus amigos)","Your name (your friends see it)")}</label><div class="row" style="margin:0"><input class="f" id="pfN" maxlength="40" required value="${esc(p.name)}" style="flex:1 1 160px"><button class="btn" type="submit">${L("Guardar","Save")}</button></div></form>
    ${home?`<p class="note">📥 ${L("Los reels que mandas por WhatsApp llegan a","Reels you send on WhatsApp land in")} <b>${esc(home.name)}</b>. ${L("Puedes cambiarlo en ⋯ de cualquier lista tuya.","You can change it from ⋯ on any of your lists.")}</p>`:""}
-   <h3 class="sub">${L("Tu link personal","Your personal link")}</h3><p class="note">${L("Es tu llave: ábrelo en otro celular para entrar con tu cuenta. No lo compartas. Para compartir una lista, usa ⋯ › Invitar.","It's your key: open it on another phone to sign in. Don't share it. To share a list, use ⋯ › Invite.")}</p>
-   <div class="row"><button class="btn" type="button" data-ls="mylink">${L("Copiar mi link","Copy my link")}</button></div>`);
+   <h3 class="sub">${L("Tu cuenta","Your account")}</h3>${p.phone?`<p class="note">${L("Entras con tu WhatsApp","You sign in with your WhatsApp")} <b>${esc(p.phone)}</b>. ${L("En otro celular o en la compu, abre la app y entra con tu número: te llega un código.","On another phone or a computer, open the app and sign in with your number: you'll get a code.")}</p>
+   <div class="row"><button class="btn" type="button" data-ls="logout">${L("Cerrar sesión","Sign out")}</button></div>`:`<p class="note">${L("Tu cuenta no tiene número de WhatsApp: tu link personal es tu llave. Guárdalo y no lo compartas.","Your account has no WhatsApp number: your personal link is your key. Keep it and don't share it.")}</p>
+   <div class="row"><button class="btn" type="button" data-ls="mylink">${L("Copiar mi link","Copy my link")}</button></div>`}`);
   $("pfF").addEventListener("submit",async ev=>{ev.preventDefault();const btn=$("pfF").querySelector("[type=submit]");btn.disabled=true;
     try{const j=await call("profile",{name:$("pfN").value});PROFILE=j.profile;store.set("pc.profile",PROFILE);renderMenu();toast(L("Nombre guardado","Name saved"));profileSheet()}
     catch(err){btn.disabled=false;toast(errText(err))}});
@@ -655,6 +665,7 @@ $("sheet").addEventListener("click",async e=>{
     return;
   }
   const a=b.dataset.ls;if(!a)return;
+  if(a==="logout"){if(!b.dataset.sure){b.dataset.sure="1";b.textContent=L("Toca otra vez para salir","Tap again to sign out");return}close();return logout()}
   if(a==="mylink"){toast(await copyText(location.origin+"/?k="+KEY+(LANG==="en"?"&l=en":""))?L("Link copiado. Guárdalo en un lugar seguro.","Link copied. Keep it somewhere safe."):L("No pude copiarlo","Couldn't copy it"));return}
   const id=$("sheet").dataset.list,l=LISTS&&LISTS.find(x=>x.id===id);if(!l)return;
   try{
@@ -706,6 +717,42 @@ function lock(){store.del("pc.k");store.del("pc.role");store.del("pc.rows");stor
 $("gateF").addEventListener("submit",e=>{e.preventDefault();const k=$("gateK").value.trim().replace(/^.*[?&]k=/,"").replace(/[^A-Za-z0-9_-]/g,"");if(!k)return;
   KEY=k;store.set("pc.k",k);history.replaceState(null,"","/?k="+encodeURIComponent(k));$("gate").style.display="none";load.at=Date.now();load()});
 
+/* sign in with a WhatsApp number: /api/auth sends a 6-digit code through Lola's line, then gives a session key */
+const LG={step:"phone",phone:"",known:true};
+function lgUi(){
+  const code=LG.step==="code";
+  $("lgN").disabled=code;$("lgC").disabled=code;$("lgK").hidden=!code;$("lgK").required=code;
+  $("lgName").hidden=!(code&&!LG.known);$("lgName").required=code&&!LG.known;$("lgBack").hidden=!code;
+  $("lgB").textContent=code?L("Entrar","Sign in"):L("Mandarme el código","Send me the code");
+  $("lgP").textContent=code?L("Te mandamos un código por WhatsApp a ","We sent a code on WhatsApp to ")+LG.phone+(LG.known?"":L(". Eres nuevo: dinos cómo te llamas.",". You're new: tell us your name.")):L("Entra con tu número de WhatsApp. Te mandamos un código.","Sign in with your WhatsApp number. We'll send you a code.");
+  $("lgE").textContent="";
+}
+async function auth(action,extra){
+  let res;try{res=await fetch("/api/auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({action,lang:LANG},extra))})}catch(e){throw{code:"offline"}}
+  let j=null;try{j=await res.json()}catch(e){}
+  if(!res.ok||!j||!j.ok)throw{code:(j&&j.error)||"server"};
+  return j;
+}
+const LGERR={phone:["Revisa el número: pon el código de país.","Check the number: include the country code."],not_in_beta:["Ese número todavía no está en la beta de Por comer. Pídele acceso a Fabrizio.","That number isn't in the Por comer beta yet. Ask Fabrizio for access."],wait:["Pediste muchos códigos. Espera una hora e intenta de nuevo.","Too many codes. Wait an hour and try again."],send:["No pude mandar el código por WhatsApp. Intenta de nuevo en un rato.","Couldn't send the code on WhatsApp. Try again in a bit."],code:["Ese código no es. Revísalo e intenta de nuevo.","That code is wrong. Check it and try again."],expired:["El código venció. Pide uno nuevo.","The code expired. Ask for a new one."],name:["Escribe tu nombre.","Type your name."],offline:["Sin internet.","No internet."]};
+$("lgName").placeholder=L("¿Cómo te llamas?","What's your name?");
+$("lgC").value=LANG==="en"?"+44":"+51";
+$("lgF").addEventListener("submit",async e=>{e.preventDefault();const b=$("lgB");b.disabled=true;$("lgE").textContent="";
+  try{
+    if(LG.step==="phone"){
+      const raw=$("lgN").value.trim(),cc=$("lgC").value;
+      let phone=raw.startsWith("+")?raw:(cc==="+"?"+"+raw:cc+raw.replace(/^0+/,""));phone="+"+phone.replace(/\D/g,"");
+      const j=await auth("start",{phone});LG.phone=phone;LG.known=!!j.known;LG.step="code";lgUi();(LG.known?$("lgK"):$("lgName")).focus();
+    }else{
+      const j=await auth("verify",{phone:LG.phone,code:$("lgK").value,name:$("lgName").value});
+      KEY=j.k;store.set("pc.k",KEY);if(j.is_new)store.set("pc.seenShared",false);
+      LG.step="phone";$("lgK").value="";lgUi();history.replaceState(null,"","/"+(LANG==="en"?"?l=en":""));
+      $("gate").style.display="none";TAB="mine";store.set("pc.tab",TAB);rows=[];load.done=false;load.at=Date.now();await load();
+    }
+  }catch(err){const m=LGERR[err.code];$("lgE").textContent=m?(LANG==="en"?m[1]:m[0]):L("Algo falló. Intenta de nuevo.","Something went wrong. Try again.");if(err.code==="expired"){LG.step="phone";lgUi();$("lgE").textContent=LANG==="en"?LGERR.expired[1]:LGERR.expired[0]}}
+  b.disabled=false});
+$("lgBack").addEventListener("click",()=>{LG.step="phone";lgUi();$("lgN").focus()});
+async function logout(){const k=KEY;try{await auth("logout",{k})}catch(e){}lock()}
+
 /* install hint */
 const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
 let deferred=null;
@@ -724,9 +771,9 @@ if(LANG==="en"){
   document.querySelectorAll("#seg button").forEach(b=>b.textContent=T(b.textContent));
   document.querySelectorAll("[aria-label]").forEach(e=>e.setAttribute("aria-label",T(e.getAttribute("aria-label"))));
   $("q").placeholder=T("Buscar lugar, @cuenta, plato");$("gateK").placeholder=T("Clave de acceso");
-  document.querySelector("#gate p").textContent=T("Abre el enlace que te mandaron, o pega aquí la clave de acceso.");document.querySelector("#gateF button").textContent=T("Entrar");
+  document.querySelector("#gateF button").textContent=T("Entrar");
 }
-applyRole();
+applyRole();lgUi();$("lgOld").textContent=L("Tengo un link de acceso","I have an access link");$("lgC").setAttribute("aria-label",L("País","Country"));
 /* If location is already allowed, refresh distances quietly (never prompts). */
 if(navigator.permissions&&navigator.geolocation)navigator.permissions.query({name:"geolocation"}).then(s=>{if(s.state==="granted")navigator.geolocation.getCurrentPosition(p=>{setMe(p);render(false)},()=>{},{timeout:10000,maximumAge:300000})}).catch(()=>{});
 const cached=store.get("pc.rows",null);

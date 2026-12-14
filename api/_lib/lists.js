@@ -41,11 +41,12 @@ export async function profile(link) {
   if (!multi(link)) return null;
   const u = await q(`SELECT u.display_name, u.home_list_id, u.created_at,
       (SELECT count(*)::int FROM list_items i JOIN list_members m ON m.list_id = i.list_id AND m.user_id = u.id WHERE i.status = 'Visited') AS visited,
-      (SELECT count(DISTINCT i.place_id)::int FROM list_items i JOIN list_members m ON m.list_id = i.list_id AND m.user_id = u.id WHERE i.status = 'Want to go') AS want
+      (SELECT count(DISTINCT i.place_id)::int FROM list_items i JOIN list_members m ON m.list_id = i.list_id AND m.user_id = u.id WHERE i.status = 'Want to go') AS want,
+      (SELECT external_id FROM identities WHERE user_id = u.id AND channel = 'whatsapp' ORDER BY created_at LIMIT 1) AS phone
     FROM users u WHERE u.id = $1`, [link.user_id]);
   if (!u.length) return null;
   const home = u[0].home_list_id || link.list_id;
-  return { name: u[0].display_name || "", home, visited: u[0].visited, want: u[0].want, since: u[0].created_at };
+  return { name: u[0].display_name || "", home, visited: u[0].visited, want: u[0].want, since: u[0].created_at, phone: u[0].phone || "" };
 }
 
 const ok = (res, body) => res.status(200).json({ ok: true, ...body });
