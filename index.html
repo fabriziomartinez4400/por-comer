@@ -9,14 +9,17 @@
 <meta name="theme-color" content="#c8102e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- "default", not "black-translucent": on iOS 26+ an installed app with black-translucent gets a frosted
+     blur over the status bar that softens the header. With "default", WebKit paints the status bar in the
+     colour of the fixed, full-width, opaque header instead. See github.com/rexdotsh/ios-pwa-top-blur -->
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Por comer">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="/favicon-32.png">
 <script>
 /* The manifest is served with the key in its start URL, so the installed app opens signed in. */
 (function(){var m=location.search.match(/[?&]k=([A-Za-z0-9_-]+)/),k=m?m[1]:"";if(!k){try{k=JSON.parse(localStorage.getItem("pc.k"))||""}catch(e){}}
-var l=document.createElement("link");l.rel="manifest";var lg=(location.search.match(/[?&]l=(en|es)/)||[])[1];if(!lg){try{lg=JSON.parse(localStorage.getItem("pc.lang"))}catch(e){}}
+var l=document.createElement("link");l.rel="manifest";var lg=(location.search.match(/[?&]l=(en|es)/)||[])[1];if(!lg){try{lg=JSON.parse(localStorage.getItem("pc.langPick"))||JSON.parse(localStorage.getItem("pc.lang"))}catch(e){}}if(!lg)lg=/^es\b/i.test((navigator.languages&&navigator.languages[0])||navigator.language||"es")?"es":"en";
 l.href="/api/manifest?k="+encodeURIComponent(k||"")+(lg==="en"?"&l=en":"");if(lg==="en"){document.documentElement.lang="en";document.title="Places to Eat";var t=document.querySelector('meta[name=apple-mobile-web-app-title]');if(t)t.content="Places to Eat"}document.head.appendChild(l);})();
 </script>
 <link rel="stylesheet" href="/maplibre-gl.css">
@@ -141,6 +144,12 @@ textarea.f{min-height:80px;resize:vertical}
 .gate .btn{margin-top:10px;background:#fff;color:var(--red);border:0}
 .gate .lgrow{display:flex;gap:8px}.gate .lgrow select{flex:0 0 112px}.gate .lgrow input{flex:1;min-width:0}
 .gate #lgName,.gate #lgK{margin-top:10px;width:100%}.gate #lgK{font-size:22px;letter-spacing:6px;text-align:center}
+.langs{display:inline-flex;gap:4px;padding:4px;margin:4px 10px 8px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.langs button{border:0;background:none;color:var(--mut);font:inherit;font-weight:600;padding:8px 14px;border-radius:9px}
+.langs button[aria-pressed=true]{background:var(--red);color:#fff}
+#gateLang{position:absolute;top:calc(12px + env(safe-area-inset-top));right:14px;width:auto;max-width:none}
+#gateLang .langs{width:auto;margin:0;background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3)}
+#gateLang .langs button{color:#fff}#gateLang .langs button[aria-pressed=true]{background:#fff;color:var(--red)}
 .gate .lgerr{min-height:1.2em;margin:10px 0 0;font-weight:600}.gate .lgold{margin-top:22px;opacity:.85}.gate .lgold summary{cursor:pointer}
 /* menu (profile and lists) */
 .menu{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,.75);padding:0;background:none;display:grid;place-items:center}
@@ -153,8 +162,8 @@ textarea.f{min-height:80px;resize:vertical}
 .av.lg{width:52px;height:52px;font-size:22px}
 .av.xl{width:84px;height:84px;font-size:36px}
 .av.plus{background:var(--card);color:var(--ink);border:1.5px dashed var(--mut)}
-.scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1500;opacity:0;pointer-events:none;transition:opacity .25s}
-.scrim.on{opacity:1;pointer-events:auto}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1500;opacity:0;pointer-events:none;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+.scrim.on{opacity:1;pointer-events:auto;visibility:visible;transition:opacity .25s}
 .drawer{position:fixed;inset:0 auto 0 0;width:min(86vw,340px);background:var(--bg);z-index:1600;transform:translateX(-105%);transition:transform .25s ease;overflow:auto;padding:calc(14px + env(safe-area-inset-top)) 10px calc(24px + env(safe-area-inset-bottom));box-shadow:8px 0 30px rgba(0,0,0,.3);visibility:hidden}
 .drawer.on{transform:none;visibility:visible}
 .drawer h3{font:600 13px Figtree,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:18px 6px 6px}
@@ -280,7 +289,7 @@ header .seg button[aria-pressed=true]{background:#fff;color:var(--red)}
 <nav class="drawer" id="drawer" aria-label="Menú" aria-hidden="true"></nav>
 <div class="gate" id="join"></div>
 <div class="toast" id="toast" role="status"></div>
-<div class="gate" id="gate"><div><h1>Por comer</h1><p id="lgP">Entra con tu número de WhatsApp. Te mandamos un código.</p>
+<div class="gate" id="gate"><div id="gateLang"></div><div><h1>Por comer</h1><p id="lgP">Entra con tu número de WhatsApp. Te mandamos un código.</p>
 <form id="lgF"><div class="lgrow"><select class="f" id="lgC" aria-label="País"><option value="+51">🇵🇪 +51</option><option value="+44">🇬🇧 +44</option><option value="+">🌍 +</option></select><input class="f" id="lgN" type="tel" inputmode="tel" autocomplete="tel-national" required placeholder="987 654 321"></div>
 <input class="f" id="lgName" maxlength="40" autocomplete="given-name" hidden>
 <input class="f" id="lgK" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" hidden placeholder="123456">
@@ -292,8 +301,17 @@ header .seg button[aria-pressed=true]{background:#fff;color:var(--red)}
 <script>
 {
 const API="/api/data";
-const EN={"Cargando tu lista…": "Loading the list…", "+ Agregar": "+ Add", "Toca el mapa donde está el restaurante": "Tap the map where the restaurant is", "Mi ubicación": "My location", "Instalar": "Install", "Ocultar": "Hide", "Por ir": "To visit", "Visitados": "Visited", "Todos": "All", "Buscar lugar, @cuenta, plato": "Search place, @account, dish", "Categoría": "Category", "Ciudad": "City", "Mapa de restaurantes": "Restaurant map", "Abre el enlace que te mandaron, o pega aquí la clave de acceso.": "Open the link you were sent, or paste the access key here.", "Clave de acceso": "Access key", "Entrar": "Enter", "Ubicación guardada": "Location saved", "Tu celular no comparte ubicación": "Your phone isn't sharing its location", "No pude ver tu ubicación. Revisa el permiso de ubicación.": "Couldn't get your location. Check the location permission.", "Tu lista está vacía": "The list is empty", "Todas": "All", "Con oferta": "With offer", "Todo": "All", "Nada con estos filtros.": "Nothing matches these filters.", "Aún no hay restaurantes. Mándale un reel a Lola por WhatsApp o toca + Agregar.": "No restaurants yet.", "sin pin": "no pin", "Cerrar": "Close", "Oferta: ": "Offer: ", "Oferta vencida: ": "Expired offer: ", "Cómo llegar": "Directions", "Ver el reel": "Watch the reel", "Poner en el mapa": "Put on the map", "Mover pin": "Move pin", "Recomendó": "Recommended by", "Pedir": "Order", "Cocina": "Cuisine", "Dirección": "Address", "Notas": "Notes", "Fui el": "Visited on", "Mi nota": "Rating", "Reseña": "Review", "Editar la visita": "Edit the visit", "¿Ya fueron?": "Been there?", "Fecha": "Date", "Qué tal estuvo": "How was it", "Lo mejor, lo peor, ¿vuelven?": "Best, worst, would you go back?", "Guardar cambios": "Save changes", "Ya fuimos": "We went", "Volver a \"por ir\"": "Back to \"to visit\"", "No me interesa": "Not interested", "Guardado como visitado": "Saved as visited", "De vuelta en por ir": "Back in to visit", "Marcado como no me interesa": "Marked as not interested", "Sin internet. Estás viendo la última copia guardada.": "No internet. You're seeing the last saved copy.", "La clave de acceso no es válida.": "The access key isn't valid.", "No se pudo cargar la lista. Intenta de nuevo en un rato.": "Couldn't load the list. Try again in a while.", " Mientras tanto ves la última copia.": " Meanwhile you're seeing the last copy.", "Agregar restaurante": "Add restaurant", "Nombre *": "Name *", "País": "Country", "Distrito o barrio": "Area", "Elegir…": "Choose…", "Recomendó (@)": "Recommended by (@)", "Link del reel": "Reel link", "Oferta para recordar": "Offer to remember", "Oferta válida hasta": "Offer valid until", "Qué pedir": "What to order", "Guardar y ubicar en el mapa": "Save and place on the map", "@cuenta": "@account", "Agregado": "Added", " Revisa la lista antes de reintentar.": " Check the list before trying again.", "No se pudo cargar el mapa. Revisa tu internet.": "Couldn't load the map. Check your internet.", "Instala Por comer en tu celular para abrirla como una app.": "Install it on your phone to open it like an app.", "Para instalarla: toca Compartir (el cuadrado con la flecha) y luego \"Agregar a pantalla de inicio\".": "To install: tap Share (the square with the arrow), then \"Add to Home Screen\".", "Sin categoría": "No category", "Mi lista": "My list", "Guardado": "Saved", "Ya está en tu lista": "Already in your list", "Guardar en mi lista": "Save to my list", "Sí": "Yes", "Ya estaba en tu lista": "It was already in your list", "Guardado en tu lista": "Saved to your list", "Busca por nombre": "Search by name", "Ej. Isolina, Dishoom": "e.g. Isolina, Dishoom", "Busca cerca de lo que muestra el mapa. Mueve el mapa a otra ciudad para buscar allá.": "Results near what the map shows. Move the map to another city to search there.", "¿No aparece? Agregar a mano": "Not there? Add it by hand", "Buscando…": "Searching…", "Ver": "Open", "En tu lista": "In your list", "Agregar": "Add", "Ya en tu lista": "Already in your list", "En el mapa": "On the map", "No encontré ese nombre. Prueba con otra palabra, o agrégalo a mano y toca el mapa donde está.": "Couldn't find that name. Try another word, or add it by hand and tap the map where it is.", "Agregado a tu lista": "Added to your list", "Agregando…": "Adding…", "Aún no hay restaurantes. Mándale un reel a Por comer por WhatsApp o toca + Agregar.": "No restaurants yet. Send a food reel to Por comer on WhatsApp or tap + Add."}
-const LANG=(location.search.match(/[?&]l=(en|es)/)||[])[1]||(()=>{try{return JSON.parse(localStorage.getItem("pc.lang"))||"es"}catch(e){return "es"}})();
+const EN={"Cargando tu lista…": "Loading the list…", "+ Agregar": "+ Add", "Toca el mapa donde está el restaurante": "Tap the map where the restaurant is", "Mi ubicación": "My location", "Instalar": "Install", "Ocultar": "Hide", "Por ir": "To visit", "Visitados": "Visited", "Todos": "All", "Buscar lugar, @cuenta, plato": "Search place, @account, dish", "Categoría": "Category", "Ciudad": "City", "Mapa de restaurantes": "Restaurant map", "Abre el enlace que te mandaron, o pega aquí la clave de acceso.": "Open the link you were sent, or paste the access key here.", "Clave de acceso": "Access key", "Entrar": "Enter", "Ubicación guardada": "Location saved", "Tu celular no comparte ubicación": "Your phone isn't sharing its location", "No pude ver tu ubicación. Revisa el permiso de ubicación.": "Couldn't get your location. Check the location permission.", "Tu lista está vacía": "The list is empty", "Todas": "All", "Con oferta": "With offer", "Todo": "All", "Nada con estos filtros.": "Nothing matches these filters.", "Aún no hay restaurantes. Mándale un reel a Lola por WhatsApp o toca + Agregar.": "No restaurants yet.", "sin pin": "no pin", "Cerrar": "Close", "Oferta: ": "Offer: ", "Oferta vencida: ": "Expired offer: ", "Cómo llegar": "Directions", "Ver el reel": "Watch the reel", "Poner en el mapa": "Put on the map", "Mover pin": "Move pin", "Recomendó": "Recommended by", "Pedir": "Order", "Cocina": "Cuisine", "Dirección": "Address", "Notas": "Notes", "Fui el": "Visited on", "Mi nota": "Rating", "Reseña": "Review", "Editar la visita": "Edit the visit", "¿Ya fueron?": "Been there?", "Fecha": "Date", "Qué tal estuvo": "How was it", "Lo mejor, lo peor, ¿vuelven?": "Best, worst, would you go back?", "Guardar cambios": "Save changes", "Ya fuimos": "We went", "Volver a \"por ir\"": "Back to \"to visit\"", "No me interesa": "Not interested", "Guardado como visitado": "Saved as visited", "De vuelta en por ir": "Back in to visit", "Marcado como no me interesa": "Marked as not interested", "Sin internet. Estás viendo la última copia guardada.": "No internet. You're seeing the last saved copy.", "La clave de acceso no es válida.": "The access key isn't valid.", "No se pudo cargar la lista. Intenta de nuevo en un rato.": "Couldn't load the list. Try again in a while.", " Mientras tanto ves la última copia.": " Meanwhile you're seeing the last copy.", "Agregar restaurante": "Add restaurant", "Nombre *": "Name *", "País": "Country", "Distrito o barrio": "Area", "Elegir…": "Choose…", "Recomendó (@)": "Recommended by (@)", "Link del reel": "Reel link", "Oferta para recordar": "Offer to remember", "Oferta válida hasta": "Offer valid until", "Qué pedir": "What to order", "Guardar y ubicar en el mapa": "Save and place on the map", "@cuenta": "@account", "Agregado": "Added", " Revisa la lista antes de reintentar.": " Check the list before trying again.", "No se pudo cargar el mapa. Revisa tu internet.": "Couldn't load the map. Check your internet.", "Instala Por comer en tu celular para abrirla como una app.": "Install it on your phone to open it like an app.", "Para instalarla: toca Compartir (el cuadrado con la flecha) y luego \"Agregar a pantalla de inicio\".": "To install: tap Share (the square with the arrow), then \"Add to Home Screen\".", "Sin categoría": "No category", "Mi lista": "My list", "Guardado": "Saved", "Ya está en tu lista": "Already in your list", "Guardar en mi lista": "Save to my list", "Sí": "Yes", "Ya estaba en tu lista": "It was already in your list", "Guardado en tu lista": "Saved to your list", "Busca por nombre": "Search by name", "Ej. Isolina, Dishoom": "e.g. Isolina, Dishoom", "Busca cerca de lo que muestra el mapa. Mueve el mapa a otra ciudad para buscar allá.": "Results near what the map shows. Move the map to another city to search there.", "¿No aparece? Agregar a mano": "Not there? Add it by hand", "Buscando…": "Searching…", "Ver": "Open", "En tu lista": "In your list", "Agregar": "Add", "Ya en tu lista": "Already in your list", "En el mapa": "On the map", "No encontré ese nombre. Prueba con otra palabra, o agrégalo a mano y toca el mapa donde está.": "Couldn't find that name. Try another word, or add it by hand and tap the map where it is.", "Agregado a tu lista": "Added to your list", "Agregando…": "Adding…", "Perfil": "Profile", "Secciones": "Sections", "Menú": "Menu", "País": "Country", "Prioridad": "Priority", "Aún no hay restaurantes. Mándale un reel a Por comer por WhatsApp o toca + Agregar.": "No restaurants yet. Send a food reel to Por comer on WhatsApp or tap + Add."}
+/* Language: ?l= in the link, then the person's own pick (Profile), then the link's language from the server,
+   then the phone's language (anything that isn't Spanish gets English). */
+const LANG_PICK=(()=>{try{return JSON.parse(localStorage.getItem("pc.langPick"))||""}catch(e){return ""}})();
+const LANG=(location.search.match(/[?&]l=(en|es)/)||[])[1]||LANG_PICK||(()=>{try{return JSON.parse(localStorage.getItem("pc.lang"))||""}catch(e){return ""}})()
+  ||(/^es\b/i.test((navigator.languages&&navigator.languages[0])||navigator.language||"es")?"es":"en");
+function setLang(l){
+  try{localStorage.setItem("pc.langPick",JSON.stringify(l));localStorage.setItem("pc.lang",JSON.stringify(l))}catch(e){}
+  const u=new URL(location.href);u.searchParams.delete("l");location.replace(u.pathname+u.search+u.hash);
+}
+const langPicker=()=>`<div class="langs" role="group" aria-label="Idioma · Language">${[["es","Español"],["en","English"]].map(([v,t])=>`<button type="button" data-lang="${v}" aria-pressed="${LANG===v}">${t}</button>`).join("")}</div>`;
 const T=x=>LANG==="en"&&EN[x]!=null?EN[x]:x;
 const APPNAME=LANG==="en"?"Places to Eat":"Por comer";
 const CITY_ES=LANG==="en"?{}:{London:"Londres"},CENTER={Lima:[-12.1,-77.03,12],London:[51.507,-0.12,12]};
@@ -549,7 +567,7 @@ async function call(action,extra){
 }
 function errText(err){const c=err&&err.code;return c==="offline"?T("Sin internet. Estás viendo la última copia guardada."):c==="denied"?T("La clave de acceso no es válida."):T("No se pudo cargar la lista. Intenta de nuevo en un rato.")}
 async function load(){
-  try{const j=await call("list");if(j.lang&&j.lang!==LANG&&!/[?&]l=/.test(location.search)){store.set("pc.lang",j.lang);location.reload();return}store.set("pc.lang",LANG);ROLE=j.role==="view"?"view":"edit";store.set("pc.role",ROLE);rows=j.rows.map(norm);store.set("pc.rows",rows);
+  try{const j=await call("list");if(j.lang&&j.lang!==LANG&&!LANG_PICK&&!/[?&]l=/.test(location.search)){store.set("pc.lang",j.lang);location.reload();return}store.set("pc.lang",LANG);ROLE=j.role==="view"?"view":"edit";store.set("pc.role",ROLE);rows=j.rows.map(norm);store.set("pc.rows",rows);
     if(Array.isArray(j.lists)){PROFILE=j.profile||null;store.set("pc.profile",PROFILE);if(j.list){LIST=j.list;store.set("pc.list",LIST)}setLists(j.lists)}else if(LISTS){LISTS=null;store.del("pc.lists")}
     SHARED=(Array.isArray(j.shared)?j.shared:[]).filter(s=>s&&Array.isArray(s.rows)&&s.rows.length).map(s=>({id:s.id,owner:String(s.owner||"Por comer"),rows:s.rows.map(x=>Object.assign(norm(x),{saved:!!x.saved}))}));store.set("pc.shared",SHARED);
     if(!load.done&&!rows.length&&sh()&&!store.get("pc.seenShared",false)){TAB="shared";store.set("pc.tab",TAB);store.set("pc.seenShared",true);alertMsg(LANG==="en"?`Welcome! This is ${sh().owner}'s list. Save the places you like to your own list, or search for a restaurant with + Add.`:`¡Bienvenido! Esta es la lista de ${sh().owner}. Guarda en tu lista los lugares que te gusten, o busca un restaurante con + Agregar.`);applyRole();render(true);load.done=true;return}
@@ -669,7 +687,8 @@ function renderMenu(){
    <h3>${L("Tus listas","Your lists")}</h3><ul>${mine.map(item).join("")}</ul>
    <button class="dnew" type="button" data-d="new"><span class="av sq plus">+</span>${L("Crear lista","New list")}</button>
    ${shared.length?`<h3>${L("Compartidas contigo","Shared with you")}</h3><ul>${shared.map(item).join("")}</ul>`:""}
-   ${s?`<h3>${L("Para descubrir","Discover")}</h3><ul><li><button class="dl" type="button" data-d="shared" aria-current="${onShared()}">${av(s.owner,"sq")}<span><b>${esc(L("Lista de "+s.owner,s.owner+"'s list"))}</b><small>${nPlaces(s.rows.length)} · ${L("guarda los que te gusten","save the ones you like")}</small></span></button></li></ul>`:""}`;
+   ${s?`<h3>${L("Para descubrir","Discover")}</h3><ul><li><button class="dl" type="button" data-d="shared" aria-current="${onShared()}">${av(s.owner,"sq")}<span><b>${esc(L("Lista de "+s.owner,s.owner+"'s list"))}</b><small>${nPlaces(s.rows.length)} · ${L("guarda los que te gusten","save the ones you like")}</small></span></button></li></ul>`:""}
+   <h3>${L("Idioma","Language")}</h3>${langPicker()}`;
 }
 function menu(on){
   if(on&&!LISTS)return;
@@ -688,6 +707,7 @@ $("menuBtn").addEventListener("click",()=>menu(true));
 $("scrim").addEventListener("click",()=>menu(false));
 function menuClick(e){
   const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.lang){if(b.dataset.lang!==LANG)setLang(b.dataset.lang);return}
   if(b.dataset.l){if(VIEW==="profile")setView("list");return switchList(b.dataset.l)}
   if(b.dataset.lm){menu(false);return listSheet(b.dataset.lm)}
   const d=b.dataset.d;menu(false);
@@ -843,7 +863,7 @@ async function auth(action,extra){
 }
 const LGERR={phone:["Revisa el número: pon el código de país.","Check the number: include the country code."],not_in_beta:["Ese número todavía no está en la beta de Por comer. Pídele acceso a Fabrizio.","That number isn't in the Por comer beta yet. Ask Fabrizio for access."],wait:["Pediste muchos códigos. Espera una hora e intenta de nuevo.","Too many codes. Wait an hour and try again."],send:["No pude mandar el código por WhatsApp. Intenta de nuevo en un rato.","Couldn't send the code on WhatsApp. Try again in a bit."],code:["Ese código no es. Revísalo e intenta de nuevo.","That code is wrong. Check it and try again."],expired:["El código venció. Pide uno nuevo.","The code expired. Ask for a new one."],name:["Escribe tu nombre.","Type your name."],offline:["Sin internet.","No internet."]};
 $("lgName").placeholder=L("¿Cómo te llamas?","What's your name?");
-$("lgC").value=LANG==="en"?"+44":"+51";
+$("lgC").value=LANG==="en"?"+44":"+51";$("lgN").placeholder=LANG==="en"?"7700 900123":"987 654 321";
 $("lgF").addEventListener("submit",async e=>{e.preventDefault();const b=$("lgB");b.disabled=true;$("lgE").textContent="";
   try{
     if(LG.step==="phone"){
@@ -882,6 +902,7 @@ if(LANG==="en"){
   document.querySelector("#gateF button").textContent=T("Entrar");
 }
 applyRole();lgUi();
+$("gateLang").innerHTML=langPicker();$("gateLang").addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if(b&&b.dataset.lang!==LANG)setLang(b.dataset.lang)});
 if(LANG==="en"){[["fbtnT","Filters"],["fhCity","City"],["fhPrio","Priority"],["fhCat","Category"],["fclear","Clear"],["fdone","Show results"]].forEach(([id,t])=>$(id).textContent=t)}
 if(LANG==="en"){[["map","Map"],["list","List"],["discover","Discover"],["profile","Profile"]].forEach(([v,t])=>document.querySelector(`#bnav [data-v=${v}] b`).textContent=t);$("fabT").textContent="Add";$("fab").setAttribute("aria-label","Add restaurant")}$("lgOld").textContent=L("Tengo un link de acceso","I have an access link");$("lgC").setAttribute("aria-label",L("País","Country"));
 /* If location is already allowed, refresh distances quietly (never prompts). */
